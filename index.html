@@ -2,7 +2,7 @@
 <html lang="vi" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <!-- Chỉ có giao diện sáng: không để chế độ tối của điện thoại/trình duyệt tự đảo màu trang -->
     <meta name="color-scheme" content="only light">
     <meta name="theme-color" content="#fbf9f5">
@@ -90,7 +90,7 @@
 <body class="antialiased selection:bg-amber-200 selection:text-stone-950">
 
     <!-- Thanh Điều Hướng Nhanh (Sticky Tabs) -->
-    <nav class="sticky top-0 inset-x-0 z-50 glass-header border-b border-stone-200/80 shadow-xs">
+    <nav class="sticky top-0 inset-x-0 z-50 glass-header border-b border-stone-200/80 shadow-xs" style="padding-top: env(safe-area-inset-top)">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-center md:justify-between h-14 md:h-16 gap-3">
                 <a href="#top" class="hidden md:flex items-center gap-2.5 shrink-0 group">
