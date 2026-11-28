@@ -66,7 +66,9 @@
             box-shadow: 0 20px 25px -5px rgba(28, 25, 23, 0.08), 0 8px 10px -6px rgba(28, 25, 23, 0.04);
         }
 
-        #top-nav-links a.nav-active { background: #fef3c7; color: #78350f; }
+        /* Menu: hover chỉ trên máy có chuột (điện thoại không bị "dính" màu sau khi chạm); mục đang xem = nền tối chữ trắng */
+        @media (hover: hover) { #top-nav-links a:not(.nav-active):hover { background: rgba(254, 243, 199, .7); color: #78350f; } }
+        #top-nav-links a.nav-active { background: #1c1917; color: #fff; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         /* Animation hành trình trên bản đồ */
@@ -86,8 +88,8 @@
     <!-- Thanh Điều Hướng Nhanh (Sticky Tabs) -->
     <nav class="sticky top-0 inset-x-0 z-50 glass-header border-b border-stone-200/80 shadow-xs">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 gap-3">
-                <a href="#top" class="flex items-center gap-2.5 shrink-0 group">
+            <div class="flex items-center justify-center md:justify-between h-14 md:h-16 gap-3">
+                <a href="#top" class="hidden md:flex items-center gap-2.5 shrink-0 group">
                     <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 via-orange-600 to-teal-700 flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
                         <i data-lucide="compass" class="w-5 h-5"></i>
                     </div>
@@ -98,16 +100,16 @@
                 </a>
 
                 <div id="top-nav-links" class="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-1">
-                    <a href="#overview" class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-amber-100/70 hover:text-amber-900 transition-colors">
+                    <a href="#overview" class="shrink-0 px-3.5 py-2 rounded-xl text-[13px] sm:text-sm font-semibold text-stone-700 transition-colors">
                         Tổng quan
                     </a>
-                    <a href="#itinerary" class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-amber-100/70 hover:text-amber-900 transition-colors">
+                    <a href="#itinerary" class="shrink-0 px-3.5 py-2 rounded-xl text-[13px] sm:text-sm font-semibold text-stone-700 transition-colors">
                         Lịch trình
                     </a>
-                    <a href="#map" class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-amber-100/70 hover:text-amber-900 transition-colors">
+                    <a href="#map" class="shrink-0 px-3.5 py-2 rounded-xl text-[13px] sm:text-sm font-semibold text-stone-700 transition-colors">
                         Bản đồ
                     </a>
-                    <a href="#budget" class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-amber-100/70 hover:text-amber-900 transition-colors">
+                    <a href="#budget" class="shrink-0 px-3.5 py-2 rounded-xl text-[13px] sm:text-sm font-semibold text-stone-700 transition-colors">
                         Chi phí
                     </a>
                 </div>
