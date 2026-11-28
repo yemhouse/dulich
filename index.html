@@ -37,8 +37,7 @@
         html, body {
             height: auto !important;
             min-height: 100vh;
-            overflow-x: hidden;
-            overflow-y: auto !important;
+            overflow-x: clip; /* clip (không phải hidden) để menu sticky vẫn dính trên cùng */
             -webkit-overflow-scrolling: touch;
             background-color: #fbf9f5;
             color: #1c1917;
@@ -67,6 +66,7 @@
             box-shadow: 0 20px 25px -5px rgba(28, 25, 23, 0.08), 0 8px 10px -6px rgba(28, 25, 23, 0.04);
         }
 
+        #top-nav-links a.nav-active { background: #fef3c7; color: #78350f; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         /* Animation hành trình trên bản đồ */
@@ -97,18 +97,18 @@
                     </div>
                 </a>
 
-                <div class="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-1">
+                <div id="top-nav-links" class="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-1">
                     <a href="#overview" class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-amber-100/70 hover:text-amber-900 transition-colors">
-                        Tổng quan & Vé/Phòng
+                        Tổng quan
                     </a>
                     <a href="#itinerary" class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-amber-100/70 hover:text-amber-900 transition-colors">
-                        Lịch trình 4 ngày
+                        Lịch trình
                     </a>
                     <a href="#map" class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-amber-100/70 hover:text-amber-900 transition-colors">
                         Bản đồ
                     </a>
                     <a href="#budget" class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-700 hover:bg-amber-100/70 hover:text-amber-900 transition-colors">
-                        Bảng Chi Phí
+                        Chi phí
                     </a>
                 </div>
 
@@ -1436,6 +1436,22 @@
             document.getElementById('map-show-food').addEventListener('change', () => render(playing || finished));
             map.once('focus', () => map.scrollWheelZoom.enable());
             render();
+        })();
+
+        // Menu trên cùng: tô sáng mục đang xem khi cuộn
+        (function navScrollSpy() {
+            const links = [...document.querySelectorAll('#top-nav-links a[href^="#"]')];
+            const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+            let ticking = false;
+            function update() {
+                ticking = false;
+                const y = window.scrollY + 120;
+                let current = null;
+                sections.forEach(sec => { if (sec.offsetTop <= y) current = sec.id; });
+                links.forEach(a => a.classList.toggle('nav-active', a.getAttribute('href') === '#' + current));
+            }
+            window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+            update();
         })();
 
         const placeModal = document.getElementById('place-modal');
