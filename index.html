@@ -69,6 +69,16 @@
 
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        /* Animation hành trình trên bản đồ */
+        .trip-car { width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 3px solid; box-shadow: 0 4px 12px rgba(0,0,0,.35);
+            display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; animation: trip-bounce .45s ease-in-out infinite alternate; }
+        .trip-car-emoji { display: inline-block; transition: transform .25s ease; }
+        @keyframes trip-bounce { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+        .trip-pulse { width: 64px; height: 64px; border-radius: 50%; border: 4px solid; animation: trip-pulse 1.5s ease-out forwards; }
+        @keyframes trip-pulse { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+        .leaflet-tooltip.trip-tip { font-weight: 700; font-size: 12px; color: #1c1917; background: #fff; border: 0; border-radius: 999px;
+            padding: 5px 11px; box-shadow: 0 3px 10px rgba(0,0,0,.25); white-space: nowrap; }
+        .leaflet-tooltip.trip-tip::before { border-top-color: #fff; }
     </style>
 </head>
 <body class="antialiased selection:bg-amber-200 selection:text-stone-950">
@@ -839,8 +849,26 @@
                 <span class="mx-1 text-stone-300">|</span>
                 <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-700 cursor-pointer"><input type="checkbox" id="map-show-food" checked class="accent-amber-600"> Hiện quán ăn</label>
             </div>
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+                <button id="trip-play" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-stone-950 shadow-sm transition-colors">▶ Chạy hành trình</button>
+                <button id="trip-stop" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-100 hover:bg-stone-200 text-stone-800 transition-colors">■ Dừng</button>
+                <span class="text-[11px] text-stone-500">Chọn ngày rồi bấm chạy, xe sẽ đi theo đúng giờ trong lịch trình. Chọn "Tất cả" để chạy từ ngày 1 đến ngày 4.</span>
+            </div>
             <div class="rounded-3xl overflow-hidden border border-stone-200/90 shadow-xs relative" style="z-index:0">
                 <div id="trip-map" style="height:min(70vh,560px);width:100%"></div>
+                <div id="trip-hud" class="hidden absolute top-3 right-3 w-[min(18rem,calc(100%-4.5rem))] rounded-2xl bg-white/95 border-2 shadow-lg p-3 pointer-events-none" style="z-index:1000">
+                    <div class="flex items-center justify-between gap-2">
+                        <span data-h="day" class="px-2 py-0.5 rounded-full text-[11px] font-bold text-white"></span>
+                        <span data-h="step" class="text-[11px] font-semibold text-stone-500"></span>
+                    </div>
+                    <div class="flex items-baseline gap-2 mt-1">
+                        <span data-h="clock" class="font-serif text-3xl font-bold text-stone-900 tabular-nums"></span>
+                        <span data-h="km" class="text-[11px] font-semibold text-stone-500"></span>
+                    </div>
+                    <div data-h="title" class="text-sm font-bold text-stone-900 leading-snug"></div>
+                    <div data-h="sub" class="text-xs text-stone-600 leading-snug"></div>
+                    <div class="h-1.5 rounded-full bg-stone-200 mt-2 overflow-hidden"><div data-h="bar" class="h-full rounded-full" style="width:0"></div></div>
+                </div>
             </div>
             <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-[11px] font-semibold text-stone-600">
                 <span><span class="inline-block w-2.5 h-2.5 rounded-full align-middle" style="background:#0d9488"></span> Ngày 1</span>
@@ -1115,11 +1143,31 @@
             ['Văn Thánh', 16.4527, 107.5390, [2], 'sight', 'Van Thanh Hue Van Mieu'],
             ['Chùa Huyền Không', 16.4512, 107.4941, [2], 'sight', 'Chua Huyen Khong Hue'],
             ['Trường Quốc Học', 16.4600, 107.5834, [2], 'sight', 'Truong Quoc Hoc Hue'],
-            ['Phá Tam Giang', 16.5650, 107.6150, [3], 'sight', 'Pha Tam Giang Thuan An'],
+            ['Phá Tam Giang (cầu Thuận An)', 16.5532, 107.6473, [3], 'sight', 'Cau Thuan An Pha Tam Giang Hue'],
             ['Biển Thuận An', 16.5709, 107.6312, [3], 'sight', 'Bien Thuan An Hue'],
             ['Flower Beachstay & Coffee (Đà Nẵng)', 16.0535, 108.2405, [1], 'hotel', 'Flower Beachstay Coffee 72/27 Nguyen Van Thoai Da Nang'],
             ['Magnolia Boutique Hotel Huế', 16.4627, 107.6055, [2,3,4], 'hotel', 'Magnolia Boutique Hotel Hue'],
         ];
+
+        // Lộ trình theo giờ cho animation: stops = [giờ đến, tên (khớp TRIP_PLACES), ghi chú]; legs = [polyline OSRM đã rút gọn, km]
+        const TRIP_TIMELINE = {
+            1: {
+                stops: [["22:05", "Sân bay Đà Nẵng (DAD)", "Hạ cánh Đà Nẵng ✈️"], ["22:30", "Flower Beachstay & Coffee (Đà Nẵng)", "Grab về khách sạn, ngủ ngon 😴"]],
+                legs: [["md_aBmhlsSIeAvb@eCnBeAfAuCu@uV`CwBIuAvKkTgO}dC_CgG{HuFaDmEcCuMjE}@", 5.0]]
+            },
+            2: {
+                stops: [["08:00", "Flower Beachstay & Coffee (Đà Nẵng)", "Nhận xe MG5 🔑"], ["08:30", "Bún mắm Bà Thuyên", "Ăn sáng bún mắm"], ["10:30", "Đèo Hải Vân – Hải Vân Quan", "Lên đỉnh đèo chụp ảnh"], ["11:15", "Đầm Lập An", "Ngắm đầm Lập An"], ["12:00", "Nhà hàng hải sản Bé Đen (Lăng Cô)", "Ăn trưa hải sản"], ["14:00", "Magnolia Boutique Hotel Huế", "Nhận phòng Huế"], ["14:45", "Chùa Thiên Mụ", "Thăm chùa Thiên Mụ"], ["15:30", "Bánh ướt thịt nướng Huyền Anh", "Ăn xế bánh ướt"], ["16:00", "Văn Thánh", "Ghé Văn Thánh"], ["16:30", "Chùa Huyền Không", "Chùa Huyền Không"], ["17:15", "Trường Quốc Học", "Chụp ảnh Quốc Học"], ["18:00", "Bánh cuốn tôm chua Mệ Hạnh", "Bánh cuốn tôm chua"], ["18:45", "Bánh canh O Bướm", "Bánh canh O Bướm"], ["19:45", "Chè Mợ Tôn Đích", "Tráng miệng chè"], ["20:30", "Cầu Trường Tiền & sông Hương", "Dạo cầu Trường Tiền"], ["20:50", "Phố đi bộ Nguyễn Đình Chiểu", "Phố đi bộ"], ["21:30", "Bánh mì O Tho", "Ăn khuya bánh mì"], ["22:00", "Magnolia Boutique Hotel Huế", "Về khách sạn 😴"]],
+                legs: [["km~`BcvssSkE|@vDdQM|Akp@xMbC|kBxDvc@mi@`DuOrBnKtJ", 5.3], ["odaaBejmsSzFpGn@zLn@dd@_A~o@jBjl@x^lh@`Un_@rArD^~EQpD_BdF}InKmp@biAuFxFeqCn{@}E~DkNbQqGbFy~@j_@cVtM{LzDyVfRoHrAm`@xViQzJoEtAkrA_BcPsEcDiGUiDpD{K_BcMpAqEmA{C}BuBh@m@dEp@xCgCo@cFdAyEEwIw@wAiEd@kBwF}DQ{E_FeBl@m@nCyC~@wCrF}IjAiMxH{BYwAeEcDkA{KdEaLTiGpDJ`A|B`AJt@aF`BcB~DoENeFvFkHQsBwBkAB_A|EWpJuBhAcEAkFwB}Dn@s@i@kBkJgKmFoEgAuNj@}JyCmGvCgDaFiCy@kCXuMyBeMGuAgByAaIvHiN@mB}A`E{JjIG`TYyB", 25.7], ["{rxaB{k~rSXxBuHwBiG|@uJ]cD|@}DmAPnAlC|@tDu@dPzAd@rBkHhKyCz@qAvAi@hDgAhAz@tEqCxAmEbNsHDwAh@yAfHmC|CY~CmMnKyA~CYk@tEgJ}H|Ic@jFn@hCdClCKx@sNl@iGzCmA~DoEbAgBxCcXtDmHtCiF~FsD?uB}BgEw@oCLyBvB]~Ah@hBi@`EVxBeEv@}HxIiC`FSnCcBpA]xHyKn@{BfD}CzA_@rH{FfCsL|JJx@dE_AzDt@xG]zBdBlH{@vAvBpDd]sJ|YKfLcChHqG|Iu@`H{DfIR|Ttd@nr@", 13.1], ["c{~aBeaqrSyYsd@wIuKWcVzDgIt@aHpG}IbCiHToHeAy@_Ev@wSqB{IBsCe@}@oAwLBaHrAuJfFgFaL_FbD", 4.4], ["skbbBy`urS~EcDfF`L}TdMyPjHiK`H{VnQqc@v_@mh@hv@uPhNsClKsHtu@lA`EjG`HbBvAdCJpGnFnAdEOzH_EdU}ExKkH~GcR~IaIpGiDhGeAnF_J~lF}GfoKuAjNgC`Icm@z`AsC~Ha@jIbC|MrXra@`LlE`ZpB`FxAzA`BzAhGpAjj@qc@`mC{AnEcLhKsaA`s@sC|DoA`E~@rNdKvN|BfI`@bGuBbO{GvXsE~uB_BpJkEvGgc@pe@_Vb]etBhsDw`@za@wBnGe[zcBcFxMkEhEc_Avp@sG`Cov@bOea@pJmOnGk^vYkm@pp@y_AnfAes@xhA_lD`uEyGdLy`@ls@yG`d@_Pty@mOhXs[hd@ok@vwA_w@lxAqAr@qVfAwFfAsC~Ae[iCLaa@dEE", 65.1], ["_kncBivwoSbKnImElFmAhKLbDzPdBqYhZoAzs@_T|QbOhUjIrTbEzOlDhUhB|CnCrK~Hhe@tDhO|AdBlPfa@lHrWbBhJ?|HaFp@", 7.8], ["aplcBm|koS`Fq@m@qOcJi\\_L}V_D{M_BsAuAmDwCkQ", 2.2], ["_rmcBcmooS`GxZ|AdBlPfa@lHrWmJdCyI|@iApBiCpPv@hAvMjE~@pElB`@bFvP", 3.3], ["}klcB}ujoSzGpTrG|MtFb\\pJxOxVjQhB\\~GpOrAjQ}{@mE|HjGmBlFXpDeIpFqA|En@r@~CB|@r@`BdHU`Et@`CxCbFtDrCdD|HpIxI`@nDlElFdDpK^xEoDhCuJj@\\`C|BjDiA|CqH@gY~F", 7.9], ["y`lcBe|aoSfY_GpHAhA}C}BkD]aCtJk@nDiC_@yEeDqKmEmFa@oDqIyIeD}HuDsCyCcFu@aCTaEaBeH}@s@_DCo@s@pA}EdIqFYqDlBmF}HkG|{@lEsAkQ_HqOiB]yVkQqJyOuFc\\sG}M_Oif@mBa@_AqEwMkEw@iAhCqPhAqBxI}@lJeCmHsW_L}V_D{M_BsAuAmDkKel@}EePbR{I|CaFM{B}CmGg@oDbGmOwUgYxBsB", 13.9], ["}ymcBeksoSyBrBzIzKvBI~DwXcFak@hJ_@W_B", 1.9], ["uemcByduoSV~AiJ^oh@jGkGdFyDyEiSvUkQkIcCkCiI[fB_HvAX|@|C", 2.9], ["cupcBettoSd@hCxC`DbWlL`G|ExK|O_GpF}LuPbEqCt@fB", 2.0], ["gpocB}psoSu@gBhBqAsLqIhHoI", 0.7], ["}rocByktoS~IgKtDrE", 0.4], ["gbocBmqtoSuDsEpGsHdBrB", 0.5], ["e|ncBa~toSeBsBvNgPfACTqApVsXo[yCLaa@dEE", 2.4]]
+            },
+            3: {
+                stops: [["06:45", "Magnolia Boutique Hotel Huế", "Dậy sớm xuất phát"], ["07:00", "Bún bò Mệ Kéo", "Bún bò Mệ Kéo"], ["08:00", "Cà phê Muối", "Cà phê muối"], ["08:30", "Đại Nội Huế", "Đại Nội + Nhã nhạc 🎶"], ["11:00", "Vịt Thuận", "Ăn trưa vịt nướng"], ["13:00", "Lăng Minh Mạng", "Lăng Minh Mạng"], ["14:45", "Lăng Khải Định", "Lăng Khải Định"], ["16:00", "Magnolia Boutique Hotel Huế", "Nghỉ ngơi"], ["16:30", "Phá Tam Giang (cầu Thuận An)", "Ngắm phá Tam Giang"], ["17:15", "Biển Thuận An", "Hoàng hôn Thuận An 🌅"], ["17:45", "Bánh ép Cây Xoài", "Bánh ép"], ["19:00", "Ốc Triều Thủy", "Ăn tối ốc"], ["20:15", "Cầu Trường Tiền & sông Hương", "Ca Huế sông Hương"], ["21:30", "Bún bò đêm bà Nga", "Bún bò đêm"], ["22:00", "Magnolia Boutique Hotel Huế", "Về khách sạn 😴"]],
+                legs: [["_kncBivwoSbKnImElFmAhKLbDzPdBmWlYu@FAbAsk@rp@kQkIcCkCyC|B", 3.5], ["qwpcBcltoShCuBbDtDd\\jPtZre@cHbDpDrIy`@bYy@uA_Bl@", 2.9], ["m_pcBoiqoS~Am@}IcNt@i@GaB", 0.5], ["}epcBm~qoSF`Bu@h@vKxPrA_AhEvGn\\uVlGiCvIlc@tT}KzA_EaAyErDpFnClH", 3.2], ["k`mcByaqoSoCmH_HcKg@gCn@uDpF}KJsFrAcEjkBuFdAxGjKSzCd@vHm@za@lJzUcCtCp@nJ`I`OtSj@nSbGtGKfGoBhEBvCxApB`C`@jHIdDlAhBIdm@aXxl@me@nCyEhEi@hDZzGwGxCw@|AbA`DjYo@j@}Ay@d@gB~EFvBfGzBrBCbEhH~D~Gxf@t@nAbK_ApBsAjBiFlGkHpIiBwTgS", 13.1], ["so_cB}_qoSvTfSqIhBmGjHkBhFqBrAcK~@u@oA_Hyf@iH_EBcE{BsBwBgG_FGe@fB|Ax@n@k@aDkY}AcAq@fA|@|AlDq@AiEbAyB{KiZOaIwBoH^yKk@mEeBy@mDtC", 5.3], ["myacBettoSwFfB{LY{EyAgHz@eG_@_M`DsIjE{LJuNtCyMbAyAjAe@nBbBzK[lEuAjDyYdIch@bGwc@qJwHl@{Ce@kKRaEi[BgHgAaBwRsJwA{Ez@uIgD{F{SkQ_PmFuRgT}WrAwFfAsC~Ae[iCLaa@dEE", 9.9], ["_kncBivwoSeEDD_EeAASbg@cMfBoK~CmKcAmRwLsFgB_s@xA{\\gFkv@`AyB|O{FL_IxB}NaAkHgD_HkHkCkAgKM_SdFyAgAc@uB`AiHSsBmHmKsB_LgCcCiC{GyOcLqeAmX}FcKeDiJgHmj@_Ok^gXuNyk@sPkDiEuA{DoAs[aCwBaIeDyNiL", 14.1], ["g``dB}z_pSqLoJaNdPcC[aLhEeCjD_HxRa@jIyDJ}CtHsChByCxHoG`I|AlG\\fG{@~JmJrG_OsB", 3.6], ["mrcdBii|oS~NrBlJsGz@_KkBsP~FcHxCyHrCiB|CuHxDK`@kItJuVpMyFbCZvOiRjDmHtAiL", 3.7], ["ad`dBi_apSuAhLaFpJj\\xW`IdD`CvBfAnZvCpHtDfDti@bOvUjLnAhAhDhKnGdM~_@M|ZcDhCt@bGs@zHzDrIzAlNcBhCP", 6.1], ["grxcBk_|oSxg@dDdSxGvFMlf@tOfU\\Bv]fIp~Af]Wb\\jFtZy@BpRaBvOfh@lC`IrA`UrX_JfK", 8.6], ["}rocByktoSiHnIkQkIJs@i@We]xVzEpHnGmEnGbK", 2.0], ["{upcB_gsoStEjHf_@yWlFxHvTuR~Acq@rXy[o[yCLaa@dEE", 4.4]]
+            },
+            4: {
+                stops: [["07:15", "Magnolia Boutique Hotel Huế", "Ngày cuối rồi!"], ["07:30", "Bún hến Cồn Hến", "Ăn sáng bún hến"], ["08:30", "Cung An Định", "Cung An Định"], ["09:30", "Bánh bèo Bà Cư", "Bánh bèo"], ["10:15", "Cầu Trường Tiền & sông Hương", "Check-in sông Hương"], ["11:30", "Magnolia Boutique Hotel Huế", "Trả phòng"], ["12:00", "Bánh canh cua rời bà Nga", "Ăn trưa bánh canh"], ["14:00", "Chợ Đông Ba", "Mua quà Đông Ba 🛍️"], ["15:30", "Nem lụi Bà Ty", "Nem lụi"], ["18:15", "Hầm Hải Vân", "Chui hầm Hải Vân"], ["20:00", "Mì Quảng Bà Mua", "Ăn tối mì Quảng"], ["21:00", "Sân bay Đà Nẵng (DAD)", "Ra sân bay, bay về ✈️"]],
+                legs: [["_kncBivwoSeEDD_EeAASbg@cMfBwItCeMy@cXqOmYPDlSaBvO{Po@KbCAvGbP|@", 4.1], ["orqcBmkuoScP}@L{Kbz@|DjG|@bBz@lYf^jGeFnh@kGhJ_@MgHbCsEr@qIyBcL", 4.4], ["mcmcBkivoS}CwJmGjAsC~AhEfNxFaB", 0.9], ["igmcBqcvoSyF`BiEgNmWlYu@FAbAib@bf@", 2.0], ["}rocByktoShb@cf@fACTqApVsXo[yCLaa@dEE", 2.8], ["_kncBivwoSbKnImElFmAhKLbDzPdBqYhZq@p^gC`B", 2.4], ["yuncByqtoS{FtDgI}JiSvU_M_G", 1.3], ["gjpcBiitoSkCkAJs@i@Wmg@r^\\`B", 1.1], ["awqcBkksoSwCpBu@iAjj@y`@lTlJrgAunAzH}BzWsAtAy@`v@mvAdm@yzAp^og@dLgTzOuy@bG{b@nAiCtg@c}@|gD}oEfw@cnA`HqIjaBuiBn_@{[bTwIzzA{[||@_n@tKaJjEgKb\\{fBtBmGl^w^luBeuDbT{Zzk@mp@vBwK`F}xBlHeXfBeMc@oGaCmIaKqN}@aNtEiJrjA}z@dCgDtA}Dpc@smC_Aoj@mAkHmBeBwCu@e`@eCcIuDwWab@cBoG[cHdA_KnAgDbm@{`AxDeLbAgK|GgoKjImgFtAqKrGeKzDeDbR_JjH_H|EyK~DeUN{HoAeE_J{I_FqBoFyHf@mKlIor@fEuGpLsIre@ms@nL_KVb@vAY~L}HdKkK|HiFp\\cOzZ_H`[wQ~MgAhAmBI{AsCe@AgAdUeTjVwO|HoDxLcDloDir@", 72.5], ["gcyaBofxrSdzCel@pIu@nJr@tX~IdMvBxp@e@rWiEdF}BjF}FvFcNpCsB~Dy@jHn@pHpDjQ`SfDlHjR_DtFgFn@yFqE{k@EgVnJy@pq@oa@fMyDfVaRdO}EjSkLl|@{]jGgEfSaV|CoBplCcy@|FeD`t@wmAtJwL~AkHKyEqAqFm\\gj@g@uE}DoAyKiOuD{OkA{a@~@uo@MqXrj@sUyDcPyFqz@eFg@vCgP", 25.5], ["k}_aB{}osSZgBXx\\dGrs@hIdb@lCZHdA", 2.2]]
+            },
+        };
 
         (function initTripMap() {
             const mapEl = document.getElementById('trip-map');
@@ -1153,7 +1201,7 @@
                 });
             }
 
-            function render() {
+            function render(skipFit) {
                 layer.clearLayers();
                 const showFood = document.getElementById('map-show-food').checked;
                 const pts = [];
@@ -1175,23 +1223,209 @@
                     m.addTo(layer);
                     pts.push([lat, lng]);
                 });
-                if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+                if (pts.length && !skipFit) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
             }
+
+            function setFilter(day) {
+                currentDay = day;
+                document.querySelectorAll('.map-filter').forEach(b => {
+                    const on = b.dataset.day === day;
+                    b.classList.toggle('bg-stone-900', on);
+                    b.classList.toggle('text-white', on);
+                    b.classList.toggle('bg-stone-100', !on);
+                    b.classList.toggle('text-stone-800', !on);
+                });
+                render();
+            }
+
+            // ===== Animation: xe chạy theo lịch trình từng ngày =====
+            const PLACE_BY_NAME = Object.fromEntries(TRIP_PLACES.map(p => [p[0], p]));
+            const DAY_TITLES = { 1: 'Ngày 1 • 25/12', 2: 'Ngày 2 • 26/12', 3: 'Ngày 3 • 27/12', 4: 'Ngày 4 • 28/12' };
+            const KIND_EMOJI = { food: '🍜', sight: '📸', hotel: '🏨' };
+            const animLayer = L.layerGroup().addTo(map);
+            const playBtn = document.getElementById('trip-play');
+            const stopBtn = document.getElementById('trip-stop');
+            const hud = document.getElementById('trip-hud');
+            const hudEl = k => hud.querySelector('[data-h="' + k + '"]');
+            let runId = 0, playing = false, paused = false, finished = false, playScope = 'all';
+
+            function decodePolyline(str) {
+                let i = 0, lat = 0, lng = 0;
+                const out = [];
+                while (i < str.length) {
+                    for (let k = 0; k < 2; k++) {
+                        let r = 0, sh = 0, b;
+                        do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+                        const d = (r & 1) ? ~(r >> 1) : (r >> 1);
+                        if (k === 0) lat += d; else lng += d;
+                    }
+                    out.push([lat / 1e5, lng / 1e5]);
+                }
+                return out;
+            }
+            const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+            const fmtTime = m => { m = Math.round(m); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+            const cancelled = id => id !== runId;
+
+            // Chờ ms mili-giây, có tính tạm dừng; kết thúc sớm nếu đã bấm Dừng
+            const wait = (ms, id) => new Promise(res => {
+                let left = ms, last = performance.now();
+                (function tick(now) {
+                    if (cancelled(id)) return res();
+                    if (!paused) left -= now - last;
+                    last = now;
+                    if (left <= 0) return res();
+                    requestAnimationFrame(tick);
+                })(last);
+            });
+            const flyTo = (bounds, id) => new Promise(res => {
+                let done = false;
+                const finish = () => { if (!done) { done = true; res(); } };
+                map.once('moveend', finish);
+                map.flyToBounds(bounds, { paddingTopLeft: [40, 150], paddingBottomRight: [40, 40], maxZoom: 15, duration: 0.8 });
+                setTimeout(finish, 1300);
+            }).then(() => wait(150, id));
+
+            const carIcon = (emoji, color) => L.divIcon({
+                className: '', iconSize: [40, 40], iconAnchor: [20, 20],
+                html: '<div class="trip-car" style="border-color:' + color + '"><span class="trip-car-emoji">' + emoji + '</span></div>'
+            });
+            function pulse(place, color) {
+                const m = L.marker([place[1], place[2]], {
+                    interactive: false,
+                    icon: L.divIcon({ className: '', iconSize: [64, 64], iconAnchor: [32, 32], html: '<div class="trip-pulse" style="border-color:' + color + '"></div>' })
+                }).addTo(animLayer);
+                setTimeout(() => animLayer.removeLayer(m), 1600);
+            }
+            function hudSet(day, o) {
+                hud.classList.remove('hidden');
+                hud.style.borderColor = DAY_COLORS[day];
+                const dayEl = hudEl('day');
+                dayEl.textContent = DAY_TITLES[day];
+                dayEl.style.background = DAY_COLORS[day];
+                hudEl('bar').style.background = DAY_COLORS[day];
+                if (o.clock !== undefined) hudEl('clock').textContent = o.clock;
+                if (o.step !== undefined) hudEl('step').textContent = o.step;
+                if (o.km !== undefined) hudEl('km').textContent = o.km;
+                if (o.title !== undefined) hudEl('title').textContent = o.title;
+                if (o.sub !== undefined) hudEl('sub').textContent = o.sub;
+                if (o.bar !== undefined) hudEl('bar').style.width = (o.bar * 100).toFixed(1) + '%';
+            }
+
+            function animateLeg(car, pts, color, durMs, id, onProgress) {
+                const cum = [0];
+                for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + map.distance(pts[i - 1], pts[i]));
+                const total = cum[cum.length - 1] || 1;
+                const trail = L.polyline([pts[0]], { color, weight: 5, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }).addTo(animLayer);
+                const emojiEl = () => car.getElement() && car.getElement().querySelector('.trip-car-emoji');
+                return new Promise(res => {
+                    let elapsed = 0, last = performance.now(), seg = 1;
+                    function frame(now) {
+                        if (cancelled(id)) return res();
+                        if (!paused) elapsed += now - last;
+                        last = now;
+                        const f = Math.min(1, elapsed / durMs);
+                        const e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+                        const d = e * total;
+                        while (seg < pts.length - 1 && cum[seg] < d) seg++;
+                        const a = pts[seg - 1], b = pts[seg];
+                        const t = Math.min(1, Math.max(0, (d - cum[seg - 1]) / ((cum[seg] - cum[seg - 1]) || 1)));
+                        const pos = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                        car.setLatLng(pos);
+                        trail.setLatLngs(pts.slice(0, seg).concat([pos]));
+                        const dx = b[1] - a[1], dy = b[0] - a[0];
+                        const el = emojiEl();
+                        if (el && Math.abs(dx) > Math.abs(dy) * 0.3) el.style.transform = dx > 0 ? 'scaleX(-1)' : '';
+                        onProgress(e);
+                        if (f < 1) requestAnimationFrame(frame); else res();
+                    }
+                    requestAnimationFrame(frame);
+                });
+            }
+
+            async function playDay(day, id) {
+                const tl = TRIP_TIMELINE[day];
+                const color = DAY_COLORS[day];
+                const stops = tl.stops;
+                const legs = tl.legs.map(([enc, km]) => ({ pts: decodePolyline(enc), km }));
+                setFilter(String(day));
+                animLayer.clearLayers();
+                legs.forEach(l => L.polyline(l.pts, { color, weight: 3, opacity: 0.35, dashArray: '4 8', interactive: false }).addTo(animLayer));
+                const start = PLACE_BY_NAME[stops[0][1]];
+                const car = L.marker([start[1], start[2]], { icon: carIcon(day === 1 ? '🚕' : '🚗', color), zIndexOffset: 1000, interactive: false }).addTo(animLayer);
+                car.bindTooltip(stops[0][2], { permanent: true, direction: 'top', offset: [0, -22], className: 'trip-tip' }).openTooltip();
+                const totalKm = legs.reduce((sum, l) => sum + l.km, 0);
+                let doneKm = 0;
+                hudSet(day, { clock: stops[0][0], step: '1/' + stops.length, km: '0 / ' + Math.round(totalKm) + ' km', title: stops[0][2], sub: stops[0][1], bar: 0 });
+                pulse(start, color);
+                await wait(1600, id);
+                for (let i = 0; i < legs.length; i++) {
+                    if (cancelled(id)) return;
+                    const from = stops[i], to = stops[i + 1], leg = legs[i];
+                    const place = PLACE_BY_NAME[to[1]];
+                    await flyTo(L.latLngBounds(leg.pts), id);
+                    if (cancelled(id)) return;
+                    car.setTooltipContent('→ ' + to[2]);
+                    hudSet(day, { title: '→ ' + to[2], sub: 'Đang chạy tới ' + to[1] + ' (' + leg.km.toLocaleString('vi-VN') + ' km)' });
+                    const t0 = toMin(from[0]);
+                    let t1 = toMin(to[0]);
+                    if (t1 < t0) t1 += 1440;
+                    const dur = Math.min(4500, 900 + 420 * Math.sqrt(leg.km));
+                    await animateLeg(car, leg.pts, color, dur, id, e => hudSet(day, {
+                        clock: fmtTime(t0 + (t1 - t0) * e),
+                        km: Math.round(doneKm + leg.km * e) + ' / ' + Math.round(totalKm) + ' km',
+                        bar: (i + e) / legs.length
+                    }));
+                    if (cancelled(id)) return;
+                    doneKm += leg.km;
+                    car.setTooltipContent((KIND_EMOJI[place[4]] || '📍') + ' ' + to[2]);
+                    hudSet(day, { clock: to[0], step: (i + 2) + '/' + stops.length, title: to[2], sub: to[1] });
+                    pulse(place, color);
+                    await wait(1300, id);
+                }
+                if (cancelled(id)) return;
+                if (day === 4) car.setIcon(carIcon('✈️', color));
+                car.setTooltipContent(day === 4 ? '✈️ Bay về Sài Gòn, hẹn gặp lại miền Trung!' : '🎉 Xong ' + DAY_TITLES[day].split(' • ')[0].toLowerCase() + '!');
+                hudSet(day, { sub: 'Tổng quãng đường lái ~' + Math.round(totalKm) + ' km' });
+                map.flyToBounds(L.latLngBounds(legs.flatMap(l => l.pts)), { paddingTopLeft: [40, 150], paddingBottomRight: [40, 40], maxZoom: 14, duration: 1 });
+                await wait(2200, id);
+            }
+
+            function updateButtons() {
+                playBtn.textContent = playing ? (paused ? '▶ Tiếp tục' : '⏸ Tạm dừng') : (finished ? '↻ Chạy lại' : '▶ Chạy hành trình');
+                stopBtn.classList.toggle('hidden', !playing && !finished);
+            }
+            function stopTrip() {
+                runId++;
+                playing = paused = finished = false;
+                animLayer.clearLayers();
+                hud.classList.add('hidden');
+                updateButtons();
+            }
+            async function playTrip() {
+                if (playing) { paused = !paused; updateButtons(); return; }
+                if (!finished) playScope = currentDay;
+                const id = ++runId;
+                playing = true; paused = false; finished = false;
+                updateButtons();
+                const days = playScope === 'all' ? [1, 2, 3, 4] : [Number(playScope)];
+                for (const d of days) {
+                    await playDay(d, id);
+                    if (cancelled(id)) return;
+                }
+                playing = false; finished = true;
+                updateButtons();
+            }
+            playBtn.addEventListener('click', playTrip);
+            stopBtn.addEventListener('click', () => { const scope = playScope; stopTrip(); setFilter(scope); });
 
             document.querySelectorAll('.map-filter').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    currentDay = btn.dataset.day;
-                    document.querySelectorAll('.map-filter').forEach(b => {
-                        const on = b === btn;
-                        b.classList.toggle('bg-stone-900', on);
-                        b.classList.toggle('text-white', on);
-                        b.classList.toggle('bg-stone-100', !on);
-                        b.classList.toggle('text-stone-800', !on);
-                    });
-                    render();
+                    stopTrip();
+                    setFilter(btn.dataset.day);
                 });
             });
-            document.getElementById('map-show-food').addEventListener('change', render);
+            document.getElementById('map-show-food').addEventListener('change', () => render(playing || finished));
             map.once('focus', () => map.scrollWheelZoom.enable());
             render();
         })();
