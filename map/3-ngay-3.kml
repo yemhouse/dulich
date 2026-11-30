@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+  <name>Ngày 3 • 27/12 • Huế</name>
+  <Style id="d1sight"><IconStyle><color>ff94880d</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d1food"><IconStyle><color>ff94880d</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="d2sight"><IconStyle><color>ff0677d9</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d2food"><IconStyle><color>ff0677d9</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="d3sight"><IconStyle><color>ff2626dc</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d3food"><IconStyle><color>ff2626dc</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="d4sight"><IconStyle><color>ffed3a7c</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d4food"><IconStyle><color>ffed3a7c</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="hotel"><IconStyle><color>ff1c1917</color><Icon><href>https://maps.google.com/mapfiles/kml/shapes/lodging.png</href></Icon></IconStyle></Style>
+      <Placemark><name>Đại Nội Huế</name><description><![CDATA[Tham quan • Ngày 3<br><a href="https://www.google.com/maps/search/?api=1&query=Dai+Noi+Hue">Mở trên Google Maps</a>]]></description><styleUrl>#d3sight</styleUrl><Point><coordinates>107.578,16.4698,0</coordinates></Point></Placemark>
+      <Placemark><name>Lăng Khải Định</name><description><![CDATA[Tham quan • Ngày 3<br><a href="https://www.google.com/maps/search/?api=1&query=Lang+Khai+Dinh+Hue">Mở trên Google Maps</a>]]></description><styleUrl>#d3sight</styleUrl><Point><coordinates>107.589,16.4023,0</coordinates></Point></Placemark>
+      <Placemark><name>Lăng Minh Mạng</name><description><![CDATA[Tham quan • Ngày 3<br><a href="https://www.google.com/maps/search/?api=1&query=Lang+Minh+Mang+Hue">Mở trên Google Maps</a>]]></description><styleUrl>#d3sight</styleUrl><Point><coordinates>107.562,16.387,0</coordinates></Point></Placemark>
+      <Placemark><name>Bún bò Mệ Kéo</name><description><![CDATA[Quán ăn • Ngày 3<br><a href="https://www.google.com/maps/search/?api=1&query=Bun+bo+Me+Keo+20+Bach+Dang+Hue">Mở trên Google Maps</a>]]></description><styleUrl>#d3food</styleUrl><Point><coordinates>107.598,16.471,0</coordinates></Point></Placemark>
+      <Placemark><name>Cà phê Muối</name><description><![CDATA[Quán ăn • Ngày 3<br><a href="https://www.google.com/maps/search/?api=1&query=Ca+phe+Muoi+42+Dang+Thai+Than+Hue">Mở trên Google Maps</a>]]></description><styleUrl>#d3food</styleUrl><Point><coordinates>107.582,16.469,0</coordinates></Point></Placemark>
+      <Placemark><name>Vịt Thuận</name><description><![CDATA[Quán ăn • Ngày 3<br><a href="https://www.google.com/maps/search/?api=1&query=Vit+Thuan+94+Bui+Thi+Xuan+Hue">Mở trên Google Maps</a>]]></description><styleUrl>#d3food</styleUrl><Point><coordinates>107.57,16.46,0</coordinates></Point></Placemark>
+      <Placemark><name>Bánh ép Cây Xoài</name><description><![CDATA[Quán ăn • Ngày 3<br><a href="https://www.google.com/maps/search/?api=1&query=Banh+ep+Cay+Xoai+Thuan+An+Hue">Mở trên Google Maps</a>]]></description><styleUrl>#d3food</styleUrl><Point><coordinates>107.64,16.556,0</coordinates></Point></Placemark>
+      <Placemark><name>Bún bò đêm bà Nga</name><description><![CDATA[Quán ăn • Ngày 3<br><a href="https://www.google.com/maps/search/?api=1&query=Bun+bo+dem+ba+Nga+62+Nguyen+Chi+Dieu+Hue">Mở trên Google Maps</a>]]></description><styleUrl>#d3food</styleUrl><Point><coordinates>107.58,16.472,0</coordinates></Point></Placemark>
+      <Placemark><name>Phá Tam Giang</name><description><![CDATA[Tham quan • Ngày 3<br><a href="https://www.google.com/maps/search/?api=1&query=Pha+Tam+Giang+Thuan+An">Mở trên Google Maps</a>]]></description><styleUrl>#d3sight</styleUrl><Point><coordinates>107.615,16.565,0</coordinates></Point></Placemark>
+      <Placemark><name>Biển Thuận An</name><description><![CDATA[Tham quan • Ngày 3<br><a href="https://www.google.com/maps/search/?api=1&query=Bien+Thuan+An+Hue">Mở trên Google Maps</a>]]></description><styleUrl>#d3sight</styleUrl><Point><coordinates>107.644,16.56,0</coordinates></Point></Placemark>
+</Document></kml>

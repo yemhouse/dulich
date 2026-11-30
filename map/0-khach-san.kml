@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+  <name>Khách sạn</name>
+  <Style id="d1sight"><IconStyle><color>ff94880d</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d1food"><IconStyle><color>ff94880d</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="d2sight"><IconStyle><color>ff0677d9</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d2food"><IconStyle><color>ff0677d9</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="d3sight"><IconStyle><color>ff2626dc</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d3food"><IconStyle><color>ff2626dc</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="d4sight"><IconStyle><color>ffed3a7c</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d4food"><IconStyle><color>ffed3a7c</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="hotel"><IconStyle><color>ff1c1917</color><Icon><href>https://maps.google.com/mapfiles/kml/shapes/lodging.png</href></Icon></IconStyle></Style>
+      <Placemark><name>Flower Beachstay &amp; Coffee (Đà Nẵng)</name><description><![CDATA[Khách sạn • Ngày 1<br><a href="https://www.google.com/maps/search/?api=1&query=Flower+Beachstay+Coffee+72%2F27+Nguyen+Van+Thoai+Da+Nang">Mở trên Google Maps</a>]]></description><styleUrl>#hotel</styleUrl><Point><coordinates>108.243,16.051,0</coordinates></Point></Placemark>
+      <Placemark><name>Magnolia Boutique Hotel Huế</name><description><![CDATA[Khách sạn • Ngày 2, Ngày 3, Ngày 4<br><a href="https://www.google.com/maps/search/?api=1&query=Magnolia+Boutique+Hotel+Hue">Mở trên Google Maps</a>]]></description><styleUrl>#hotel</styleUrl><Point><coordinates>107.607,16.4615,0</coordinates></Point></Placemark>
+</Document></kml>

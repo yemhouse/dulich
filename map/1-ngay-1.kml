@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+  <name>Ngày 1 • 25/12 • Bay đến Đà Nẵng</name>
+  <Style id="d1sight"><IconStyle><color>ff94880d</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d1food"><IconStyle><color>ff94880d</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="d2sight"><IconStyle><color>ff0677d9</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d2food"><IconStyle><color>ff0677d9</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="d3sight"><IconStyle><color>ff2626dc</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d3food"><IconStyle><color>ff2626dc</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="d4sight"><IconStyle><color>ffed3a7c</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-circle.png</href></Icon></IconStyle></Style>
+  <Style id="d4food"><IconStyle><color>ffed3a7c</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-square.png</href></Icon></IconStyle></Style>
+  <Style id="hotel"><IconStyle><color>ff1c1917</color><Icon><href>https://maps.google.com/mapfiles/kml/shapes/lodging.png</href></Icon></IconStyle></Style>
+      <Placemark><name>Sân bay Đà Nẵng (DAD)</name><description><![CDATA[Tham quan • Ngày 1, Ngày 4<br><a href="https://www.google.com/maps/search/?api=1&query=San+bay+quoc+te+Da+Nang">Mở trên Google Maps</a>]]></description><styleUrl>#d1sight</styleUrl><Point><coordinates>108.1994,16.0439,0</coordinates></Point></Placemark>
+</Document></kml>
