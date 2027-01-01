@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="vi" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- Chỉ có giao diện sáng: không để chế độ tối của điện thoại/trình duyệt tự đảo màu trang -->
+    <meta name="color-scheme" content="only light">
+    <meta name="theme-color" content="#fbf9f5">
+    <title>Săn Mây Tà Xùa: TP.HCM – Hà Nội – Tà Xùa 19–22/2/2027</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Plus Jakarta Sans & Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Leaflet (bản đồ OpenStreetMap) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        serif: ['"Playfair Display"', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root { color-scheme: only light; }
+        html, body {
+            height: auto !important;
+            min-height: 100vh;
+            overflow-x: clip; /* clip (không phải hidden) để menu sticky vẫn dính trên cùng */
+            -webkit-overflow-scrolling: touch;
+            background-color: #fbf9f5;
+            color: #1c1917;
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f5f0e6; }
+        ::-webkit-scrollbar-thumb { background: #d6c7b2; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #b49a78; }
+
+        .glass-header {
+            background: rgba(251, 249, 245, 0.92);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+        /* Safari iPhone vẽ trang lên cả vùng giờ/pin phía trên menu: phủ vùng đó bằng nền cùng màu để nội dung cuộn qua menu là bị che */
+        .glass-header::before {
+            content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 200px;
+            background: #fbf9f5; pointer-events: none;
+        }
+
+        .hero-gradient {
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.45) 0%, rgba(28, 25, 23, 0.32) 45%, rgba(28, 25, 23, 0.9) 100%);
+        }
+
+        .editorial-card {
+            transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease;
+        }
+        .editorial-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(28, 25, 23, 0.08), 0 8px 10px -6px rgba(28, 25, 23, 0.04);
+        }
+
+        /* Menu: hover chỉ trên máy có chuột (điện thoại không bị "dính" màu sau khi chạm); mục đang xem = nền tối chữ trắng */
+        @media (hover: hover) { #top-nav-links a:not(.nav-active):hover { background: rgba(254, 243, 199, .7); color: #78350f; } }
+        #top-nav-links a.nav-active { background: #1c1917; color: #fff; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        /* Animation hành trình trên bản đồ */
+        .trip-car { width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 3px solid; box-shadow: 0 4px 12px rgba(0,0,0,.35);
+            display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; animation: trip-bounce .45s ease-in-out infinite alternate; }
+        .trip-car-emoji { display: inline-block; transition: transform .25s ease; }
+        @keyframes trip-bounce { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+        .trip-pulse { width: 64px; height: 64px; border-radius: 50%; border: 4px solid; animation: trip-pulse 1.5s ease-out forwards; }
+        @keyframes trip-pulse { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+        .leaflet-tooltip.trip-tip { font-weight: 700; font-size: 12px; color: #1c1917; background: #fff; border: 0; border-radius: 999px;
+            padding: 5px 11px; box-shadow: 0 3px 10px rgba(0,0,0,.25); white-space: nowrap; }
+        .leaflet-tooltip.trip-tip::before { border-top-color: #fff; }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-200 selection:text-stone-950">
+
+    <!-- Thanh Điều Hướng Nhanh (Sticky Tabs) -->
+    <nav class="sticky top-0 inset-x-0 z-50 glass-header border-b border-stone-200/80 shadow-xs" style="padding-top: env(safe-area-inset-top)">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-center md:justify-between h-14 md:h-16 gap-3">
+                <a href="#top" class="hidden md:flex items-center gap-2.5 shrink-0 group">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 via-orange-600 to-teal-700 flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
+                        <i data-lucide="compass" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="font-serif font-bold text-base sm:text-lg tracking-tight text-stone-900 block leading-none">Săn Mây Tà Xùa</span>
+                        <span class="text-[11px] font-bold text-amber-700 tracking-wider uppercase">19/2 – 22/2/2027</span>
+                    </div>
+                </a>
+
+                <div id="top-nav-links" class="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-1">
+                    <a href="#overview" class="shrink-0 px-3.5 py-2 rounded-xl text-[13px] sm:text-sm font-semibold text-stone-700 transition-colors">
+                        Tổng quan
+                    </a>
+                    <a href="#itinerary" class="shrink-0 px-3.5 py-2 rounded-xl text-[13px] sm:text-sm font-semibold text-stone-700 transition-colors">
+                        Lịch trình
+                    </a>
+                    <a href="#map" class="shrink-0 px-3.5 py-2 rounded-xl text-[13px] sm:text-sm font-semibold text-stone-700 transition-colors">
+                        Bản đồ
+                    </a>
+                    <a href="#budget" class="shrink-0 px-3.5 py-2 rounded-xl text-[13px] sm:text-sm font-semibold text-stone-700 transition-colors">
+                        Chi phí
+                    </a>
+                </div>
+
+                <a href="#budget" class="hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-stone-900 hover:bg-amber-600 text-white text-xs font-bold transition-colors shrink-0">
+                    <i data-lucide="wallet" class="w-3.5 h-3.5 text-amber-300"></i>
+                    <span>Dự toán ~15,68tr • ~5,23tr/người</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Banner -->
+    <header id="top" class="relative w-full py-20 sm:py-28 lg:py-36 flex items-center overflow-hidden">
+        <img
+            src="https://lh3.googleusercontent.com/grass-cs/AL4_8Wg0gfnWERe618teBUkPaZEW31FM-pZ-VELksNJUBetwD0Qw0KeZV7QXQgL2Ukgfpz6FAckMYbEgpUDIAXmEJ6QBEY2ltsvfFNAQ5pdWNXaOa03sGpz5gl3MOFjpOGUMSl901R51MQ=w1920-h1080-k-no"
+            alt="Sống lưng khủng long Tà Xùa giữa biển mây"
+            class="absolute inset-0 w-full h-full object-cover object-center"
+        >
+        <div class="absolute inset-0 hero-gradient"></div>
+
+        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+            <div class="max-w-3xl">
+                <div class="inline-flex flex-wrap items-center gap-2.5 px-4 py-2 rounded-2xl bg-stone-950/55 border border-white/20 backdrop-blur-md text-xs sm:text-sm font-semibold text-amber-200 mb-6 shadow-lg">
+                    <span class="flex items-center gap-1.5 text-white font-bold">
+                        <i data-lucide="calendar-days" class="w-4 h-4 text-amber-400"></i>
+                        Đi 19/2 • Về 22/2/2027
+                    </span>
+                    <span class="text-white/40">•</span>
+                    <span class="flex items-center gap-1.5 text-amber-200">
+                        <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
+                        Tạm tính 3 khách
+                    </span>
+                    <span class="text-white/40">•</span>
+                    <span class="flex items-center gap-1.5 text-teal-300">
+                        <i data-lucide="plane" class="w-4 h-4"></i>
+                        Máy bay + Limousine đêm
+                    </span>
+                </div>
+
+                <h1 class="font-serif text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.15] tracking-tight mb-5">
+                    Săn Mây <span class="text-amber-300 italic">Tà Xùa</span>
+                </h1>
+
+                <p class="text-base sm:text-lg text-stone-100/95 leading-relaxed mb-8 max-w-2xl">
+                    TP.HCM – Hà Nội – Tà Xùa, 4 ngày với 2 đêm homestay và 1 đêm trên xe: bay chiều ra Hà Nội, đi xe đêm lên núi, săn mây trên sống lưng khủng long, ngắm hoàng hôn ở Cây cô đơn rồi bay về tối Thứ Hai.
+                </p>
+
+                <div class="flex flex-wrap items-center gap-3.5">
+                    <a href="#itinerary" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold text-sm sm:text-base transition-all shadow-lg shadow-amber-500/20">
+                        <span>Khám Phá Lịch Trình</span>
+                        <i data-lucide="arrow-down" class="w-4 h-4"></i>
+                    </a>
+                    <a href="#budget" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/30 backdrop-blur-md font-semibold text-sm sm:text-base transition-all">
+                        <i data-lucide="calculator" class="w-4 h-4 text-amber-300"></i>
+                        <span>Dự Toán Chi Phí</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Nội Dung Chính -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20 py-14 sm:py-20">
+
+        <!-- PHẦN 1: TỔNG QUAN -->
+        <section id="overview" class="scroll-mt-24">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-amber-700 block mb-1.5">Phần 01 • Di chuyển & Lưu trú</span>
+                    <h2 class="font-serif text-3xl sm:text-4xl font-bold text-stone-900">Vé Máy Bay, Xe Lên Núi & Homestay</h2>
+                </div>
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-3.5 py-2 rounded-xl self-start sm:self-auto"><i data-lucide="clock" class="w-4 h-4 text-amber-600"></i>Gợi ý, chưa đặt chỗ</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="bg-white rounded-3xl p-6 border border-stone-200/90 shadow-xs editorial-card flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4"><span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">Vé Máy Bay</span><span class="text-xs font-bold text-stone-400">Vietjet, gợi ý</span></div>
+                        <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70 mb-3">
+                            <p class="text-xs font-bold text-amber-800 mb-1.5">CHUYẾN ĐI • THỨ SÁU 19/2/2027</p>
+                            <div class="flex items-center justify-between">
+                                <div><p class="text-xl font-extrabold text-stone-900">SGN</p><p class="text-xs text-stone-500">15:00 • TP.HCM</p></div>
+                                <div class="flex flex-col items-center px-2"><span class="text-[11px] font-semibold text-stone-500 mb-1">2h 10p</span><i data-lucide="plane" class="w-4 h-4 text-amber-600"></i></div>
+                                <div class="text-right"><p class="text-xl font-extrabold text-stone-900">HAN</p><p class="text-xs text-stone-500">17:10 • Hà Nội</p></div>
+                            </div>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70 mb-3">
+                            <p class="text-xs font-bold text-teal-800 mb-1.5">CHUYẾN VỀ • THỨ HAI 22/2/2027</p>
+                            <div class="flex items-center justify-between">
+                                <div><p class="text-xl font-extrabold text-stone-900">HAN</p><p class="text-xs text-stone-500">21:45 • Hà Nội</p></div>
+                                <div class="flex flex-col items-center px-2"><span class="text-[11px] font-semibold text-stone-500 mb-1">2h 10p</span><i data-lucide="plane" class="w-4 h-4 text-amber-600"></i></div>
+                                <div class="text-right"><p class="text-xl font-extrabold text-stone-900">SGN</p><p class="text-xs text-stone-500">23:55 • TP.HCM</p></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-stone-100 space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between"><span class="text-stone-600">Khứ hồi 3 khách</span><span class="font-extrabold text-stone-900 text-sm">9.587.127 đ</span></div>
+                        <p class="text-[11px] text-stone-500 pt-1">3.195.709 đ/người trên Google Flights ngày 1/1/2027, giá còn thay đổi. Rẻ nhất cùng ngày là Vietravel Airlines, từ ~2,6tr/người. Kiểm tra hành lý kèm vé trước khi đặt.</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-3xl p-6 border border-stone-200/90 shadow-xs editorial-card flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4"><span class="px-3 py-1 rounded-full bg-orange-100 text-orange-900 text-xs font-bold">Lưu Trú 2 Đêm</span><span class="text-xs font-bold text-stone-400">20/2 – 22/2</span></div><img src="https://lh3.googleusercontent.com/grass-cs/AL4_8WiC-2ro1kQgeck7PN6RNrrD1a-sKu21a27CYwl7u0S2w7vsazDcrZ7l0r_GH8GhGVyfc_g_4LpFl4aP5s9Uvk_sPSFeqBzpOd-WjEifNBAGxMR6v9kwz4rgcLV1kQJZ7Kn0LIs0PQ=w960-h720-k-no" alt="Tà Xùa Clouds Homestay" loading="lazy" onerror="this.remove()" class="w-full h-36 object-cover rounded-2xl mb-3"><ul class="space-y-2.5 text-xs text-stone-600 bg-stone-50 p-4 rounded-2xl border border-stone-200/70"><li class="flex items-start gap-2"><i data-lucide="bed-double" class="w-4 h-4 text-teal-600 shrink-0 mt-0.5"></i><span><a href="https://www.google.com/maps/search/?api=1&amp;query=T%C3%A0+X%C3%B9a+Clouds+Homestay" target="_blank" rel="noopener noreferrer" class="font-semibold text-teal-800 hover:text-teal-600 decoration-teal-300 underline underline-offset-2">Tà Xùa Clouds Homestay</a>, 4,5★ (794 đánh giá) trên Google Maps, ngay trung tâm xã, đi bộ được tới quán ăn. ĐT 0393 000 008.</span></li><li class="flex items-start gap-2"><i data-lucide="calendar-check" class="w-4 h-4 text-teal-600 shrink-0 mt-0.5"></i><span>20/2 là Rằm tháng Giêng và rơi vào cuối tuần, nên đặt sớm và hỏi luôn nhận phòng sớm.</span></li></ul>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-stone-100 space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between"><span class="text-stone-600">2 đêm, tạm tính</span><span class="font-extrabold text-stone-900 text-sm">~2.000.000 đ</span></div>
+                        <p class="text-[11px] text-stone-500 pt-1">Mức tạm tính 1tr/đêm cho cả nhóm. Giá phổ biến ở Tà Xùa là 500k – 1tr/phòng, chưa hỏi giá homestay này.</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-3xl p-6 border border-stone-200/90 shadow-xs editorial-card flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4"><span class="px-3 py-1 rounded-full bg-teal-100 text-teal-900 text-xs font-bold">Xe Lên Tà Xùa</span><span class="text-xs font-bold text-stone-400">~195 km</span></div><ul class="space-y-2.5 text-xs text-stone-600 bg-stone-50 p-4 rounded-2xl border border-stone-200/70"><li class="flex items-start gap-2"><i data-lucide="bus" class="w-4 h-4 text-teal-600 shrink-0 mt-0.5"></i><span>Limousine Hà Nội – Tà Xùa <strong>22:00 T6 19/2</strong>, đến ~04:00. Chiều về <strong>12:00 T2 22/2</strong>, đến ~18:00.</span></li><li class="flex items-start gap-2"><i data-lucide="phone" class="w-4 h-4 text-teal-600 shrink-0 mt-0.5"></i><span>Hỏi vé: Khánh Thịnh 1900 9418, Nguyên Hằng 0975 541 999, Hải Giang 1900 272 708. Xác nhận giờ chạy và xe lên tận Tà Xùa, không dừng ở Bắc Yên.</span></li><li class="flex items-start gap-2"><i data-lucide="bike" class="w-4 h-4 text-teal-600 shrink-0 mt-0.5"></i><span>Tại Tà Xùa: thuê 2 xe máy (~200k/xe/ngày). Sáng đi Sống lưng khủng long thì thuê xe ôm.</span></li></ul>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-stone-100 space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between"><span class="text-stone-600">Limousine 3 khách, 2 chiều</span><span class="font-extrabold text-stone-900 text-sm">~2.100.000 đ</span></div>
+                        <p class="text-[11px] text-stone-500 pt-1">Theo mức cao 350k/người/lượt, khảo sát năm 2026.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-6 rounded-3xl bg-amber-50 border border-amber-200 p-5 sm:p-6">
+                <h3 class="font-serif text-lg font-bold text-stone-900 mb-3">Cần Nhớ Trước Khi Đi</h3>
+                <ul class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2.5 text-sm text-stone-700 leading-relaxed">
+                    <li><strong>Đường:</strong> tỉnh lộ 112 từng sạt lở và hay kẹt xe dịp đông khách. Gọi homestay hỏi tình hình đường trước ngày đi.</li>
+                    <li><strong>Mây:</strong> tháng 2 vẫn trong mùa săn mây nhưng không ngày nào chắc chắn. Nếu sáng 21/2 mù hoặc mưa, đổi Sống lưng khủng long sang sáng sớm 22/2 và về trước 10:00.</li>
+                    <li><strong>Đồ mang theo:</strong> áo ấm, áo mưa, giày bám tốt, găng tay, đèn pin, thuốc say xe, tiền mặt.</li>
+                    <li><strong>Lái xe máy:</strong> đường hẹp, dốc, có vực và sương mù. Ai không quen đường đèo thì đi xe ôm, và về phòng trước khoảng 18:00.</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- PHẦN 2: LỊCH TRÌNH -->
+        <section id="itinerary" class="scroll-mt-24">
+            <div class="mb-8">
+                <span class="text-xs font-extrabold uppercase tracking-widest text-amber-700 block mb-1.5">Phần 02 • Đi đâu – Ăn gì – Chơi ở đâu</span>
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-stone-900 mb-5">Lịch Trình Chi Tiết • 4 Ngày</h2>
+
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="day-filter-controls">
+                    <button type="button" onclick="filterDays('all')" data-filter="all" data-plan="all" class="filter-btn shrink-0 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-stone-900 text-white shadow-xs transition-all">
+                        Tất cả các ngày
+                    </button>
+                    <button type="button" onclick="filterDays('day1')" data-filter="day1" data-plan="all" class="filter-btn shrink-0 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white text-stone-700 border border-stone-200 hover:border-amber-400 transition-all">
+                        Ngày 1 (19/2 • Lên đường)
+                    </button>
+                    <button type="button" onclick="filterDays('day2')" data-filter="day2" data-plan="all" class="filter-btn shrink-0 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white text-stone-700 border border-stone-200 hover:border-teal-400 transition-all">
+                        Ngày 2 (20/2 • Đỉnh Gió)
+                    </button>
+                    <button type="button" onclick="filterDays('day3')" data-filter="day3" data-plan="all" class="filter-btn shrink-0 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white text-stone-700 border border-stone-200 hover:border-orange-400 transition-all">
+                        Ngày 3 (21/2 • Săn mây)
+                    </button>
+                    <button type="button" onclick="filterDays('day4')" data-filter="day4" data-plan="all" class="filter-btn shrink-0 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white text-stone-700 border border-stone-200 hover:border-orange-400 transition-all">
+                        Ngày 4 (22/2 • Về nhà)
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-12" id="itinerary-container">
+
+                <!-- day1 -->
+                <article data-day="day1" data-plan="all" class="bg-white rounded-[2rem] border border-stone-200/90 overflow-hidden shadow-xs">
+                    <div class="bg-gradient-to-r from-stone-900 via-stone-800 to-amber-900 px-6 sm:px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="inline-block px-3 py-1 rounded-lg bg-black/25 text-amber-200 text-xs font-bold uppercase tracking-wider mb-2">Ngày 1 • Thứ Sáu, 19/2/2027 • TP.HCM → Hà Nội → Tà Xùa</span>
+                            <h3 class="font-serif text-2xl sm:text-3xl font-bold">Bay Ra Hà Nội, Đi Xe Đêm Lên Tà Xùa</h3>
+                        </div>
+                        <a href="https://www.google.com/maps/search/?api=1&amp;query=Cang+hang+khong+quoc+te+Noi+Bai" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold shrink-0 self-start sm:self-auto transition-colors">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-amber-300"></i>
+                            <span>Sân bay Nội Bài (HAN)</span>
+                            <i data-lucide="external-link" class="w-3.5 h-3.5 text-amber-200"></i>
+                        </a>
+                    </div>
+                    <div class="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/grass-cs/AL4_8WjJDEDK2irthns0wQhDdzjxyaJNW_Xw-RDvk4yenbalK10sf_TDfj0aGohMS6gFQZncYV0cwJDvcDoaeg31IQST5jbIZiFTBDf5hk5C7lUC2zpnSmGRVOIHWJQKLqfCp-B1ljYR5Q=w960-h720-k-no" alt="Bay Chiều Ra Hà Nội" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-orange-600 text-white text-xs font-extrabold shadow">BUỔI CHIỀU</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">15:00 – 18:30</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Bay Chiều Ra Hà Nội</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-stone-800 mt-2 shrink-0"></span>
+                                            <span><strong>15:00 – 17:10:</strong> Bay từ <a href="https://www.google.com/maps/search/?api=1&amp;query=San+bay+quoc+te+Tan+Son+Nhat" target="_blank" rel="noopener noreferrer" class="font-semibold text-stone-900 hover:text-amber-700 decoration-stone-400 underline underline-offset-2">SGN (Tân Sơn Nhất)</a> ra <a href="https://www.google.com/maps/search/?api=1&amp;query=Cang+hang+khong+quoc+te+Noi+Bai" target="_blank" rel="noopener noreferrer" class="font-semibold text-stone-900 hover:text-amber-700 decoration-stone-400 underline underline-offset-2">Nội Bài</a>. Đây là chuyến Vietjet gợi ý, chưa đặt.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-stone-800 mt-2 shrink-0"></span>
+                                            <span><strong>17:30 – 18:30:</strong> Taxi/Grab về khu Mỹ Đình (~25 km).</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-stone-800 mt-2 shrink-0"></span>
+                                            <span><strong>Lưu ý:</strong> đừng chọn chuyến hạ cánh sau 19:30, vì cần thời gian ăn tối và ra xe lúc 22:00.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Cang+hang+khong+quoc+te+Noi+Bai" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-200/80 hover:bg-stone-300 text-stone-900 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Sân bay Nội Bài (HAN)</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/grass-cs/AL4_8Wio-mgr4OTs_rVkQ20AABNjWRu5iXslQc674K9LwoMR4Zp4LnrvNNINjKPSHOnwN_MmrQXDH2ETTl2R-rksqMjKeLPLG1znctSKxaVJtzXBnxzr8rb_9bzPR2n-2leu_qrBlwo=w960-h720-k-no" alt="Ăn Tối Mỹ Đình, Lên Xe Đêm" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-stone-900 text-white text-xs font-extrabold shadow">BUỔI TỐI</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">18:30 – 04:00</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Ăn Tối Mỹ Đình, Lên Xe Đêm</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-stone-800 mt-2 shrink-0"></span>
+                                            <span><strong>18:30 – 20:30:</strong> Ăn tối tại <a href="https://www.google.com/maps/search/?api=1&amp;query=B%C3%B2+T%C6%A1+Qu%C3%A1n+M%E1%BB%99c+M%E1%BB%B9+%C4%90%C3%ACnh" target="_blank" rel="noopener noreferrer" class="font-semibold text-stone-900 hover:text-amber-700 decoration-stone-400 underline underline-offset-2">Bò Tơ Quán Mộc Mỹ Đình</a>, cách bến xe ~2 km.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-stone-800 mt-2 shrink-0"></span>
+                                            <span><strong>21:30:</strong> Ra điểm đón ở khu Mỹ Đình, gần <a href="https://www.google.com/maps/search/?api=1&amp;query=Ben+xe+My+Dinh+Ha+Noi" target="_blank" rel="noopener noreferrer" class="font-semibold text-stone-900 hover:text-amber-700 decoration-stone-400 underline underline-offset-2">Bến xe Mỹ Đình</a>. Hỏi nhà xe điểm đón chính xác.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-stone-800 mt-2 shrink-0"></span>
+                                            <span><strong>22:00 – ~04:00:</strong> Limousine chạy thẳng lên trung tâm Tà Xùa, khoảng 5–6 tiếng. Ngủ trên xe, chuẩn bị thuốc say xe vì đoạn cuối nhiều cua.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=B%C3%B2+T%C6%A1+Qu%C3%A1n+M%E1%BB%99c+M%E1%BB%B9+%C4%90%C3%ACnh" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-200/80 hover:bg-stone-300 text-stone-900 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Bò Tơ Quán Mộc Mỹ Đình</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Ben+xe+My+Dinh+Ha+Noi" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-200/80 hover:bg-stone-300 text-stone-900 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Bến xe Mỹ Đình</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- day2 -->
+                <article data-day="day2" data-plan="all" class="bg-white rounded-[2rem] border border-stone-200/90 overflow-hidden shadow-xs">
+                    <div class="bg-gradient-to-r from-teal-900 via-teal-800 to-cyan-700 px-6 sm:px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="inline-block px-3 py-1 rounded-lg bg-black/25 text-teal-200 text-xs font-bold uppercase tracking-wider mb-2">Ngày 2 • Thứ Bảy, 20/2/2027 • Tà Xùa</span>
+                            <h3 class="font-serif text-2xl sm:text-3xl font-bold">Đón Mây Sớm, Nhận Phòng & Hoàng Hôn Đỉnh Gió</h3>
+                        </div>
+                        <a href="https://www.google.com/maps/search/?api=1&amp;query=T%C3%A0+X%C3%B9a+Clouds+Homestay" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold shrink-0 self-start sm:self-auto transition-colors">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-amber-300"></i>
+                            <span>Tà Xùa Clouds Homestay</span>
+                            <i data-lucide="external-link" class="w-3.5 h-3.5 text-amber-200"></i>
+                        </a>
+                    </div>
+                    <div class="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/grass-cs/AL4_8WiC-2ro1kQgeck7PN6RNrrD1a-sKu21a27CYwl7u0S2w7vsazDcrZ7l0r_GH8GhGVyfc_g_4LpFl4aP5s9Uvk_sPSFeqBzpOd-WjEifNBAGxMR6v9kwz4rgcLV1kQJZ7Kn0LIs0PQ=w960-h720-k-no" alt="Ăn Sáng &amp; Check In" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-teal-600 text-white text-xs font-extrabold shadow">BUỔI SÁNG</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">04:00 – 11:00</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Ăn Sáng & Check In</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>~04:00:</strong> Tới nơi, gửi đồ và nghỉ tạm ở <a href="https://www.google.com/maps/search/?api=1&amp;query=T%C3%A0+X%C3%B9a+Clouds+Homestay" target="_blank" rel="noopener noreferrer" class="font-semibold text-teal-800 hover:text-teal-600 decoration-teal-300 underline underline-offset-2">Tà Xùa Clouds Homestay</a>. Báo trước giờ đến và hỏi phụ phí nhận phòng sớm.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>05:30 – 07:15:</strong> Cà phê ngắm mây ở <a href="https://www.google.com/maps/search/?api=1&amp;query=Th%C3%A0o+Coffee+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-teal-800 hover:text-teal-600 decoration-teal-300 underline underline-offset-2">Thào Coffee Tà Xùa</a> (mở từ 05:30). Mặt trời mọc khoảng 06:30.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>07:30:</strong> Ăn sáng tại <a href="https://www.google.com/maps/search/?api=1&amp;query=Nh%C3%A0+h%C3%A0ng+H%27m%C3%B4ng+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-teal-800 hover:text-teal-600 decoration-teal-300 underline underline-offset-2">Nhà hàng H'mông Tà Xùa</a>.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>09:00:</strong> Check in nếu có phòng trống, ngủ bù sau chuyến xe đêm.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=T%C3%A0+X%C3%B9a+Clouds+Homestay" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-100/80 hover:bg-teal-200 text-teal-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Tà Xùa Clouds Homestay</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Th%C3%A0o+Coffee+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-100/80 hover:bg-teal-200 text-teal-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Thào Coffee Tà Xùa</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Nh%C3%A0+h%C3%A0ng+H%27m%C3%B4ng+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-100/80 hover:bg-teal-200 text-teal-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Nhà hàng H'mông Tà Xùa</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/gps-cs-s/ALf8eb58c2u-FSKRWM_MFO-TJCU6fNB_BlRMlYLCWZ9FASWn3QP21JZ8m8tKgs3X7Lx9gCYI69uXCj-yQfxsgnOLCjlMkKgu3CVmIvhKur82KlZFqhB2l5bx_WvhmhkVwNhcqQ7IAGAyE0fBfmA=w960-h720-k-no" alt="Ăn Trưa, Thăm Đỉnh Gió" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-orange-600 text-white text-xs font-extrabold shadow">TRƯA & CHIỀU</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">11:30 – 18:00</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Ăn Trưa, Thăm Đỉnh Gió</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>11:30 – 12:45:</strong> Ăn trưa tại <a href="https://www.google.com/maps/search/?api=1&amp;query=Nh%C3%A0+H%C3%A0ng+A+Ph%E1%BB%A7+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-teal-800 hover:text-teal-600 decoration-teal-300 underline underline-offset-2">Nhà Hàng A Phủ</a> (200 – 300k/người).</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>12:45 – 15:15:</strong> Về phòng nghỉ.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>15:30:</strong> Thăm <a href="https://www.google.com/maps/search/?api=1&amp;query=%C4%90%E1%BB%89nh+Gi%C3%B3+-+T%C3%A0+X%C3%B9a+-+Homestay%2C+Cafe+%26+More" target="_blank" rel="noopener noreferrer" class="font-semibold text-teal-800 hover:text-teal-600 decoration-teal-300 underline underline-offset-2">Đỉnh Gió</a>, cách homestay chỉ ~2 km nên vừa sức cho ngày đầu.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>16:45 – 18:00:</strong> Ngồi <a href="https://www.google.com/maps/search/?api=1&amp;query=Ti%E1%BB%87m+c%C3%A0+ph%C3%AA+M%E1%BB%8B+%C6%A1i+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-teal-800 hover:text-teal-600 decoration-teal-300 underline underline-offset-2">Tiệm cà phê Mị ơi</a> chờ hoàng hôn (~18:00).</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Nh%C3%A0+H%C3%A0ng+A+Ph%E1%BB%A7+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-100/80 hover:bg-teal-200 text-teal-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Nhà Hàng A Phủ</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=%C4%90%E1%BB%89nh+Gi%C3%B3+-+T%C3%A0+X%C3%B9a+-+Homestay%2C+Cafe+%26+More" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-100/80 hover:bg-teal-200 text-teal-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Đỉnh Gió Tà Xùa</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Ti%E1%BB%87m+c%C3%A0+ph%C3%AA+M%E1%BB%8B+%C6%A1i+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-100/80 hover:bg-teal-200 text-teal-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Tiệm cà phê Mị ơi</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/grass-cs/AL4_8Wj7SqPm6VK1-bzZt35n1rffHS-l8O6c1dOcoJoAy8RRSbpVVDykYuPtD61IqDTKLJI58wxY80T6AUVKjrncensHkmVkFiLt1sVzLamYwqWuwvZdocUm3nDpbwtFkXpGrwjaAsvzM2KvVY4=w960-h720-k-no" alt="Lẩu Nướng Tối Se Lạnh" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-stone-900 text-white text-xs font-extrabold shadow">BUỔI TỐI</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">18:30 – 21:00</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Lẩu Nướng Tối Se Lạnh</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>18:30 – 20:00:</strong> Ăn tối lẩu hoặc đồ nướng tại <a href="https://www.google.com/maps/search/?api=1&amp;query=%C4%90%E1%BB%93i+M%C3%A2y+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-teal-800 hover:text-teal-600 decoration-teal-300 underline underline-offset-2">Đồi Mây Tà Xùa</a>.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>20:00:</strong> Đặt xe ôm hoặc xe địa phương cho 05:15 sáng mai, xem dự báo mây.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-teal-600 mt-2 shrink-0"></span>
+                                            <span><strong>21:00:</strong> Ngủ sớm.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=%C4%90%E1%BB%93i+M%C3%A2y+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-100/80 hover:bg-teal-200 text-teal-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Đồi Mây Tà Xùa</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- day3 -->
+                <article data-day="day3" data-plan="all" class="bg-white rounded-[2rem] border border-stone-200/90 overflow-hidden shadow-xs">
+                    <div class="bg-gradient-to-r from-orange-900 via-orange-800 to-amber-700 px-6 sm:px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="inline-block px-3 py-1 rounded-lg bg-black/25 text-amber-200 text-xs font-bold uppercase tracking-wider mb-2">Ngày 3 • Chủ Nhật, 21/2/2027 • Háng Đồng – Mỏm Cá Heo</span>
+                            <h3 class="font-serif text-2xl sm:text-3xl font-bold">Sống Lưng Khủng Long & Cây Cô Đơn</h3>
+                        </div>
+                        <a href="https://www.google.com/maps/search/?api=1&amp;query=S%E1%BB%91ng+L%C6%B0ng+Kh%E1%BB%A7ng+Long+-+%C4%91i%E1%BB%83m+S%C4%83n+M%C3%A2y+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold shrink-0 self-start sm:self-auto transition-colors">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-amber-300"></i>
+                            <span>Sống lưng khủng long</span>
+                            <i data-lucide="external-link" class="w-3.5 h-3.5 text-amber-200"></i>
+                        </a>
+                    </div>
+                    <div class="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/grass-cs/AL4_8Wg0gfnWERe618teBUkPaZEW31FM-pZ-VELksNJUBetwD0Qw0KeZV7QXQgL2Ukgfpz6FAckMYbEgpUDIAXmEJ6QBEY2ltsvfFNAQ5pdWNXaOa03sGpz5gl3MOFjpOGUMSl901R51MQ=w960-h720-k-no" alt="Săn Mây Sống Lưng Khủng Long" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-teal-600 text-white text-xs font-extrabold shadow">BUỔI SÁNG</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">04:45 – 11:00</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Săn Mây Sống Lưng Khủng Long</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-orange-600 mt-2 shrink-0"></span>
+                                            <span><strong>04:45:</strong> Ăn sáng nhẹ tại homestay. Đặt xôi hoặc bánh mì từ tối hôm trước.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-orange-600 mt-2 shrink-0"></span>
+                                            <span><strong>05:15 – 06:10:</strong> Xe ôm vào <a href="https://www.google.com/maps/search/?api=1&amp;query=S%E1%BB%91ng+L%C6%B0ng+Kh%E1%BB%A7ng+Long+-+%C4%91i%E1%BB%83m+S%C4%83n+M%C3%A2y+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-orange-800 hover:text-orange-600 decoration-orange-300 underline underline-offset-2">Sống lưng khủng long</a> (~12 km, đường xấu và còn tối nên không tự lái).</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-orange-600 mt-2 shrink-0"></span>
+                                            <span><strong>06:10 – 09:30:</strong> Đón bình minh ~06:30, đi bộ đường mòn ~1,5 km tới <a href="https://www.google.com/maps/search/?api=1&amp;query=%C4%90i%E1%BB%83m+cu%E1%BB%91i+s%E1%BB%91ng+l%C6%B0ng+kh%E1%BB%A7ng+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-orange-800 hover:text-orange-600 decoration-orange-300 underline underline-offset-2">điểm cuối</a> rồi quay ra.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-orange-600 mt-2 shrink-0"></span>
+                                            <span><strong>09:30 – 10:30:</strong> Về lại trung tâm, tắm rửa.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=S%E1%BB%91ng+L%C6%B0ng+Kh%E1%BB%A7ng+Long+-+%C4%91i%E1%BB%83m+S%C4%83n+M%C3%A2y+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-100/80 hover:bg-orange-200 text-orange-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Sống lưng khủng long</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=%C4%90i%E1%BB%83m+cu%E1%BB%91i+s%E1%BB%91ng+l%C6%B0ng+kh%E1%BB%A7ng+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-100/80 hover:bg-orange-200 text-orange-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Điểm cuối sống lưng khủng long</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/grass-cs/AL4_8Wi25svRKc4KK69wY5yxtScUSpe-ekKp2_4BI4wbhiwZDEdsXq0ONrj_FcqDCwFl6kquKIgrfmQKf3Hdsrw0afclFVOouZepvVxhWDPTy804zGx1Q-C7pxMxFd2pvSp5AiGght2JZuC8oGge=w960-h720-k-no" alt="Ăn Trưa &amp; Nghỉ Ngơi" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-orange-600 text-white text-xs font-extrabold shadow">BUỔI TRƯA</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">11:30 – 14:00</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Ăn Trưa & Nghỉ Ngơi</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-orange-600 mt-2 shrink-0"></span>
+                                            <span><strong>11:30 – 12:45:</strong> Ăn trưa tại <a href="https://www.google.com/maps/search/?api=1&amp;query=Nh%C3%A0+h%C3%A0ng+H%27m%C3%B4ng+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-orange-800 hover:text-orange-600 decoration-orange-300 underline underline-offset-2">Nhà hàng H'mông Tà Xùa</a>.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-orange-600 mt-2 shrink-0"></span>
+                                            <span><strong>13:00 – 14:00:</strong> Về <a href="https://www.google.com/maps/search/?api=1&amp;query=T%C3%A0+X%C3%B9a+Clouds+Homestay" target="_blank" rel="noopener noreferrer" class="font-semibold text-orange-800 hover:text-orange-600 decoration-orange-300 underline underline-offset-2">homestay</a> ngủ trưa.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Nh%C3%A0+h%C3%A0ng+H%27m%C3%B4ng+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-100/80 hover:bg-orange-200 text-orange-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Nhà hàng H'mông Tà Xùa</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=T%C3%A0+X%C3%B9a+Clouds+Homestay" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-100/80 hover:bg-orange-200 text-orange-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Tà Xùa Clouds Homestay</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/gps-cs-s/ALf8eb5rMrBoYdK2BZ1pZ9KvLFKVRWAcl8X7qqRz4y0YOR_0z28endfEsmou4VO5YsdMokQSSAWWnwF-_fVNTMmiFdV6HTBxoG1xl6_iORffIPl4lzGbTlO_UmUxDYfbIFMRzsAx7DICSdoQO_F8=w960-h720-k-no" alt="Mỏm Cá Heo, Cây Cô Đơn" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-stone-900 text-white text-xs font-extrabold shadow">CHIỀU & TỐI</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">14:15 – 20:00</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Mỏm Cá Heo, Cây Cô Đơn</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-orange-600 mt-2 shrink-0"></span>
+                                            <span><strong>14:15 – 16:00:</strong> Đi <a href="https://www.google.com/maps/search/?api=1&amp;query=M%E1%BB%8Fm+C%C3%A1+Heo+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-orange-800 hover:text-orange-600 decoration-orange-300 underline underline-offset-2">Mỏm Cá Heo</a> (~15 km). Giữ khoảng cách với mép đá khi chụp ảnh.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-orange-600 mt-2 shrink-0"></span>
+                                            <span><strong>16:15 – 17:15:</strong> <a href="https://www.google.com/maps/search/?api=1&amp;query=C%C3%A2y+c%C3%B4+%C4%91%C6%A1n+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-orange-800 hover:text-orange-600 decoration-orange-300 underline underline-offset-2">Cây cô đơn</a>, cách Mỏm Cá Heo ~1,4 km nên gộp thành một điểm đi. Nắng đẹp nhất 16:30 – 17:30.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-orange-600 mt-2 shrink-0"></span>
+                                            <span><strong>17:15 – 18:15:</strong> Về trung tâm trước khi trời tối hẳn.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-orange-600 mt-2 shrink-0"></span>
+                                            <span><strong>18:30:</strong> Ăn tối tại homestay, đặt trước (~150 – 250k/người).</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=M%E1%BB%8Fm+C%C3%A1+Heo+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-100/80 hover:bg-orange-200 text-orange-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Mỏm Cá Heo</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=C%C3%A2y+c%C3%B4+%C4%91%C6%A1n+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-100/80 hover:bg-orange-200 text-orange-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Cây cô đơn Tà Xùa</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- day4 -->
+                <article data-day="day4" data-plan="all" class="bg-white rounded-[2rem] border border-stone-200/90 overflow-hidden shadow-xs">
+                    <div class="bg-gradient-to-r from-violet-950 via-violet-900 to-indigo-800 px-6 sm:px-8 py-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="inline-block px-3 py-1 rounded-lg bg-black/25 text-violet-200 text-xs font-bold uppercase tracking-wider mb-2">Ngày 4 • Thứ Hai, 22/2/2027 • Tà Xùa → Hà Nội → TP.HCM</span>
+                            <h3 class="font-serif text-2xl sm:text-3xl font-bold">Buổi Sáng Thong Thả, Về Hà Nội & Bay Về</h3>
+                        </div>
+                        <a href="https://www.google.com/maps/search/?api=1&amp;query=Cang+hang+khong+quoc+te+Noi+Bai" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold shrink-0 self-start sm:self-auto transition-colors">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-amber-300"></i>
+                            <span>Sân bay Nội Bài (HAN)</span>
+                            <i data-lucide="external-link" class="w-3.5 h-3.5 text-amber-200"></i>
+                        </a>
+                    </div>
+                    <div class="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/grass-cs/AL4_8WibUiVKv1kSa0KuePXEo_6l4-fah2TdT6UIz4xRuosMwC0T8pQg4E293DU2OQOg0JWI4FNSliVm1DBhupYW93BHKpSyZzL87gGnZuFCyXEs-C50zbW5VKnyyyIE3wHfwohUT_pICRazAFg=w960-h720-k-no" alt="Ăn Sáng &amp; Check Out" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-teal-600 text-white text-xs font-extrabold shadow">BUỔI SÁNG</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">07:00 – 10:30</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Ăn Sáng & Check Out</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-violet-600 mt-2 shrink-0"></span>
+                                            <span><strong>07:15:</strong> Ăn sáng tại <a href="https://www.google.com/maps/search/?api=1&amp;query=Nh%C3%A0+h%C3%A0ng+H%27m%C3%B4ng+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-violet-800 hover:text-violet-600 decoration-violet-300 underline underline-offset-2">Nhà hàng H'mông Tà Xùa</a>.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-violet-600 mt-2 shrink-0"></span>
+                                            <span><strong>08:15 – 09:45:</strong> Cà phê ngắm mây lần cuối ở <a href="https://www.google.com/maps/search/?api=1&amp;query=Th%C3%A0o+Coffee+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-violet-800 hover:text-violet-600 decoration-violet-300 underline underline-offset-2">Thào Coffee Tà Xùa</a>, mua chè Shan tuyết làm quà.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-violet-600 mt-2 shrink-0"></span>
+                                            <span><strong>10:00 – 10:30:</strong> Trả xe máy, check out <a href="https://www.google.com/maps/search/?api=1&amp;query=T%C3%A0+X%C3%B9a+Clouds+Homestay" target="_blank" rel="noopener noreferrer" class="font-semibold text-violet-800 hover:text-violet-600 decoration-violet-300 underline underline-offset-2">homestay</a>.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Nh%C3%A0+h%C3%A0ng+H%27m%C3%B4ng+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-100/80 hover:bg-violet-200 text-violet-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Nhà hàng H'mông Tà Xùa</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Th%C3%A0o+Coffee+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-100/80 hover:bg-violet-200 text-violet-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Thào Coffee Tà Xùa</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/grass-cs/AL4_8Wg1n9VFLxOpmugxUvXL-4_PaqEk-03_Mg73t7wXtLpK7l5yY1udhzg0_t3eSir6Rmc1pkR2Wt2MmkmVEkYeu6lD_GP4_Ui01ZZxiVtg7L5d0YkcCccAGDaaoa58W6tSpZDvilbW=w960-h720-k-no" alt="Ăn Trưa, Xuôi Về Hà Nội" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-orange-600 text-white text-xs font-extrabold shadow">TRƯA & CHIỀU</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">11:00 – 18:00</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Ăn Trưa, Xuôi Về Hà Nội</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-violet-600 mt-2 shrink-0"></span>
+                                            <span><strong>11:00 – 11:45:</strong> Ăn trưa sớm tại <a href="https://www.google.com/maps/search/?api=1&amp;query=Nh%C3%A0+H%C3%A0ng+A+Ph%E1%BB%A7+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="font-semibold text-violet-800 hover:text-violet-600 decoration-violet-300 underline underline-offset-2">Nhà Hàng A Phủ</a>.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-violet-600 mt-2 shrink-0"></span>
+                                            <span><strong>12:00 – ~18:00:</strong> Limousine về Mỹ Đình. Đặt chuyến rời Tà Xùa <strong>không muộn hơn 12:30</strong>.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Nh%C3%A0+H%C3%A0ng+A+Ph%E1%BB%A7+T%C3%A0+X%C3%B9a" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-100/80 hover:bg-violet-200 text-violet-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Nhà Hàng A Phủ</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-stone-200/80 bg-stone-50/50 overflow-hidden flex flex-col editorial-card">
+                            <div class="relative h-52 overflow-hidden group">
+                                <img src="https://lh3.googleusercontent.com/grass-cs/AL4_8Wg82E6rCMNQH1aCg-xvZtOEN5Zef0kJLDYBQ1qvhrcUiUnvam32iV-8983flArDeE5fWcDTXu9O9cVV6hcqPm5rRgeNn4Fdz1MDQc4B6xb81ecgDQ1l5v6gm5iocbrDlZ4JpA=w960-h720-k-no" alt="Ăn Tối Hà Nội &amp; Bay Về" loading="lazy" onerror="this.remove()" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500">
+                                <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-stone-900 text-white text-xs font-extrabold shadow">BUỔI TỐI</span>
+                                <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-stone-950/75 text-white text-xs font-semibold backdrop-blur-xs">18:00 – 23:55</span>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                                <div class="space-y-3">
+                                    <h4 class="font-serif text-lg font-bold text-stone-900">Ăn Tối Hà Nội & Bay Về</h4>
+                                    <ul class="space-y-2.5 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-violet-600 mt-2 shrink-0"></span>
+                                            <span><strong>18:15 – 19:10:</strong> Ăn tối nhanh ở <a href="https://www.google.com/maps/search/?api=1&amp;query=Ch%E1%BB%8B+em+qu%C3%A1n+18+Ph%E1%BA%A1m+H%C3%B9ng+H%C3%A0+N%E1%BB%99i" target="_blank" rel="noopener noreferrer" class="font-semibold text-violet-800 hover:text-violet-600 decoration-violet-300 underline underline-offset-2">Chị em quán</a>, 18 Phạm Hùng, ngay gần bến xe.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-violet-600 mt-2 shrink-0"></span>
+                                            <span><strong>19:15 – 20:00:</strong> Taxi ra <a href="https://www.google.com/maps/search/?api=1&amp;query=Cang+hang+khong+quoc+te+Noi+Bai" target="_blank" rel="noopener noreferrer" class="font-semibold text-violet-800 hover:text-violet-600 decoration-violet-300 underline underline-offset-2">Nội Bài</a>.</span>
+                                        </li>
+                                        <li class="flex items-start gap-2">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-violet-600 mt-2 shrink-0"></span>
+                                            <span><strong>21:45 – 23:55:</strong> Bay về Sài Gòn. Nếu xe về trễ sau 19:00 thì bỏ bữa tối, ra thẳng sân bay.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div class="pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Ch%E1%BB%8B+em+qu%C3%A1n+18+Ph%E1%BA%A1m+H%C3%B9ng+H%C3%A0+N%E1%BB%99i" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-100/80 hover:bg-violet-200 text-violet-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Chị em quán</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Cang+hang+khong+quoc+te+Noi+Bai" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-100/80 hover:bg-violet-200 text-violet-950 text-[11px] font-bold transition-colors"><i data-lucide="map-pin" class="w-3 h-3"></i> Sân bay Nội Bài (HAN)</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+
+            </div>
+        </section>
+
+        <!-- PHẦN 2.5: BẢN ĐỒ -->
+        <section id="map" class="scroll-mt-24 mb-14">
+            <div class="mb-5">
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-stone-900 mb-2">Bản Đồ Địa Điểm</h2>
+                <p class="text-sm text-stone-600">Bấm vào ghim để xem chi tiết và mở chỉ đường Google Maps. Vị trí trên bản đồ là tương đối, hãy dùng nút "Chỉ đường" để lấy địa chỉ chính xác.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 mb-3" id="map-filters">
+                <button data-day="all" class="map-filter active px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-900 text-white transition-colors">Tất cả</button>
+                <button data-day="1" class="map-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-100 text-stone-800 hover:bg-stone-200 transition-colors">Ngày 1</button>
+                <button data-day="2" class="map-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-100 text-stone-800 hover:bg-stone-200 transition-colors">Ngày 2</button>
+                <button data-day="3" class="map-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-100 text-stone-800 hover:bg-stone-200 transition-colors">Ngày 3</button>
+                <button data-day="4" class="map-filter px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-100 text-stone-800 hover:bg-stone-200 transition-colors">Ngày 4</button>
+                <span class="mx-1 text-stone-300">|</span>
+                <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-700 cursor-pointer"><input type="checkbox" id="map-show-food" checked class="accent-amber-600"> Hiện quán ăn</label>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+                <button id="trip-play" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-stone-950 shadow-sm transition-colors">▶ Chạy hành trình</button>
+                <button id="trip-stop" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-100 hover:bg-stone-200 text-stone-800 transition-colors">■ Dừng</button>
+                <span class="text-[11px] text-stone-500">Chọn ngày rồi bấm chạy, xe sẽ đi theo đúng giờ trong lịch trình. Chọn "Tất cả" để chạy từ ngày 1 đến ngày 4.</span>
+            </div>
+            <div class="rounded-3xl overflow-hidden border border-stone-200/90 shadow-xs relative" style="z-index:0">
+                <div id="trip-map" style="height:min(70vh,560px);width:100%"></div>
+                <div id="trip-hud" class="hidden absolute top-3 right-3 w-[min(18rem,calc(100%-4.5rem))] rounded-2xl bg-white/95 border-2 shadow-lg p-3 pointer-events-none" style="z-index:1000">
+                    <div class="flex items-center justify-between gap-2">
+                        <span data-h="day" class="px-2 py-0.5 rounded-full text-[11px] font-bold text-white"></span>
+                        <span data-h="step" class="text-[11px] font-semibold text-stone-500"></span>
+                    </div>
+                    <div class="flex items-baseline gap-2 mt-1">
+                        <span data-h="clock" class="font-serif text-3xl font-bold text-stone-900 tabular-nums"></span>
+                        <span data-h="km" class="text-[11px] font-semibold text-stone-500"></span>
+                    </div>
+                    <div data-h="title" class="text-sm font-bold text-stone-900 leading-snug"></div>
+                    <div data-h="sub" class="text-xs text-stone-600 leading-snug"></div>
+                    <div class="h-1.5 rounded-full bg-stone-200 mt-2 overflow-hidden"><div data-h="bar" class="h-full rounded-full" style="width:0"></div></div>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-[11px] font-semibold text-stone-600">
+                <span><span class="inline-block w-2.5 h-2.5 rounded-full align-middle" style="background:#0d9488"></span> Ngày 1</span>
+                <span><span class="inline-block w-2.5 h-2.5 rounded-full align-middle" style="background:#d97706"></span> Ngày 2</span>
+                <span><span class="inline-block w-2.5 h-2.5 rounded-full align-middle" style="background:#dc2626"></span> Ngày 3</span>
+                <span><span class="inline-block w-2.5 h-2.5 rounded-full align-middle" style="background:#7c3aed"></span> Ngày 4</span>
+                <span>Ghim tròn = tham quan • ghim vuông = quán ăn • 🏨 = khách sạn</span>
+            </div>
+        </section>
+
+        <!-- PHẦN 3: CHI PHÍ -->
+        <section id="budget" class="scroll-mt-24 mb-10">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-extrabold uppercase tracking-widest text-amber-700 block mb-1.5">Phần 03 • Dự toán, chưa chốt</span>
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-stone-900 mb-3">Dự Toán Chi Phí 3 Người</h2>
+                <p class="text-sm sm:text-base text-stone-600">Tạm tính cho nhóm 3 người. Các khoản sẽ được thay bằng giá thật khi đặt xong. Chưa gồm ăn uống.</p>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                <div class="bg-white rounded-[2rem] p-6 sm:p-8 border border-stone-200/90 shadow-xs">
+                    <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold uppercase tracking-wider">4 ngày • 19/2 – 22/2/2027</span>
+                    <div class="divide-y divide-stone-100 text-sm mt-4">
+                        <div class="py-3 flex items-center justify-between gap-4"><div><p class="font-bold text-stone-900">Vé máy bay khứ hồi (3 người)</p><p class="text-xs text-stone-500">Giá Google Flights 1/1/2027 • 3.195.709 đ/người</p></div><span class="font-bold text-stone-900 whitespace-nowrap">9.587.127 đ</span></div>
+                        <div class="py-3 flex items-center justify-between gap-4"><div><p class="font-bold text-stone-900">Limousine Hà Nội – Tà Xùa, 2 chiều</p><p class="text-xs text-stone-500">350k × 3 người × 2 lượt</p></div><span class="font-bold text-stone-900 whitespace-nowrap">2.100.000 đ</span></div>
+                        <div class="py-3 flex items-center justify-between gap-4"><div><p class="font-bold text-stone-900">Homestay Tà Xùa</p><p class="text-xs text-stone-500">2 đêm 20/2 – 22/2 • tạm tính 1tr/đêm</p></div><span class="font-bold text-stone-900 whitespace-nowrap">2.000.000 đ</span></div>
+                        <div class="py-3 flex items-center justify-between gap-4"><div><p class="font-bold text-stone-900">Thuê 2 xe máy + xăng</p><p class="text-xs text-stone-500">2 ngày • 200k/xe/ngày, xăng ~200k</p></div><span class="font-bold text-stone-900 whitespace-nowrap">1.000.000 đ</span></div>
+                        <div class="py-3 flex items-center justify-between gap-4"><div><p class="font-bold text-stone-900">Taxi/Grab Nội Bài – Mỹ Đình</p><p class="text-xs text-stone-500">2 lượt • tạm tính 300k/lượt</p></div><span class="font-bold text-stone-900 whitespace-nowrap">600.000 đ</span></div>
+                        <div class="py-3 flex items-center justify-between gap-4"><div><p class="font-bold text-stone-900">Xe ôm Sống lưng khủng long</p><p class="text-xs text-stone-500">2 chiều • ~100k/người</p></div><span class="font-bold text-stone-900 whitespace-nowrap">300.000 đ</span></div>
+                        <div class="py-3 flex items-center justify-between gap-4"><div><p class="font-bold text-stone-900">Phí khu thảo nguyên Tà Xùa</p><p class="text-xs text-stone-500">~30k/người, trên đường đi Mỏm Cá Heo</p></div><span class="font-bold text-stone-900 whitespace-nowrap">90.000 đ</span></div>
+                    </div>
+                    <div class="mt-4 p-5 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-orange-500 text-stone-950">
+                        <p class="text-xs font-extrabold uppercase tracking-wider text-stone-900/80 mb-1">Dự toán 3 người</p>
+                        <p class="text-3xl font-extrabold tracking-tight">~15.677.127 đ</p>
+                        <div class="mt-3 pt-3 border-t border-stone-950/15 flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-stone-900">Mỗi người:</span><span class="text-base sm:text-lg font-extrabold bg-stone-950 text-amber-300 px-3.5 py-1 rounded-xl">~5.225.709 đ</span></div>
+                    </div>
+                </div>
+                <div class="space-y-8">
+                    <div class="bg-stone-900 text-white rounded-[2rem] p-6 sm:p-8 shadow-xl">
+                        <span class="px-3 py-1 rounded-full bg-teal-400/20 text-teal-300 text-xs font-bold uppercase tracking-wider">Chưa tính trong tổng</span>
+                        <ul class="mt-4 space-y-3 text-sm text-stone-200 leading-relaxed">
+                            <li class="flex items-start gap-2"><i data-lucide="utensils" class="w-4 h-4 text-teal-300 shrink-0 mt-1"></i><span>Ăn uống, cà phê: dự trù ~1,2 – 1,5tr/người cả chuyến.</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="key-round" class="w-4 h-4 text-teal-300 shrink-0 mt-1"></i><span>Phụ phí nhận phòng sớm sáng 20/2, nếu có.</span></li>
+                            <li class="flex items-start gap-2"><i data-lucide="luggage" class="w-4 h-4 text-teal-300 shrink-0 mt-1"></i><span>Hành lý ký gửi, quà và chè Shan tuyết.</span></li>
+                        </ul>
+                        <p class="text-xs text-stone-300 leading-relaxed mt-5">Tính cả ăn uống, cả chuyến khoảng 19 – 20,5 triệu đ cho 3 người.</p>
+                    </div>
+                    <div id="tickets" class="bg-white rounded-[2rem] p-6 sm:p-8 border border-stone-200/90 shadow-xs scroll-mt-24">
+                        <h3 class="font-serif text-2xl font-bold text-stone-900 mb-3">Vé Tham Quan</h3>
+                        <table class="w-full text-sm"><tbody>
+                            <tr class="border-t border-stone-100"><td class="py-2.5 pr-3 whitespace-nowrap text-xs font-bold text-stone-600">Ngày 2</td><td class="py-2.5 pr-3 font-semibold text-stone-900">Đỉnh Gió<span class="block text-xs font-normal text-stone-500">Gửi xe khoảng 5 – 20k</span></td><td class="py-2.5 text-right whitespace-nowrap font-semibold text-teal-700">Miễn phí</td></tr>
+                            <tr class="border-t border-stone-100"><td class="py-2.5 pr-3 whitespace-nowrap text-xs font-bold text-stone-600">Ngày 3</td><td class="py-2.5 pr-3 font-semibold text-stone-900">Sống lưng khủng long<span class="block text-xs font-normal text-stone-500">Chỉ tốn tiền xe ôm</span></td><td class="py-2.5 text-right whitespace-nowrap font-semibold text-teal-700">Miễn phí</td></tr>
+                            <tr class="border-t border-stone-100"><td class="py-2.5 pr-3 whitespace-nowrap text-xs font-bold text-stone-600">Ngày 3</td><td class="py-2.5 pr-3 font-semibold text-stone-900">Mỏm Cá Heo<span class="block text-xs font-normal text-stone-500">Thường không thu vé</span></td><td class="py-2.5 text-right whitespace-nowrap font-semibold text-teal-700">Miễn phí</td></tr>
+                            <tr class="border-t border-stone-100"><td class="py-2.5 pr-3 whitespace-nowrap text-xs font-bold text-stone-600">Ngày 3</td><td class="py-2.5 pr-3 font-semibold text-stone-900">Cây cô đơn<span class="block text-xs font-normal text-stone-500">Gửi xe khoảng 5 – 20k</span></td><td class="py-2.5 text-right whitespace-nowrap font-semibold text-teal-700">Miễn phí</td></tr>
+                            <tr class="border-t border-stone-100"><td class="py-2.5 pr-3 whitespace-nowrap text-xs font-bold text-stone-600">Ngày 3</td><td class="py-2.5 pr-3 font-semibold text-stone-900">Thảo nguyên Tà Xùa<span class="block text-xs font-normal text-stone-500">Cùng cung đường Mỏm Cá Heo, mức thu ghi nhận 7/2025</span></td><td class="py-2.5 text-right whitespace-nowrap font-semibold text-stone-900">~30.000 đ</td></tr>
+                        </tbody></table>
+                        <p class="text-xs text-stone-500 leading-relaxed mt-4">Theo các trang du lịch, không phải bảng giá chính thức, nên hỏi lại tại chỗ.</p>
+                    </div>
+                </div>
+            </div>
+            <p class="text-xs text-stone-500 leading-relaxed mt-6">Nguồn tham khảo: <a class="underline hover:text-amber-700" target="_blank" rel="noopener noreferrer" href="https://vnexpress.net/cam-nang-du-lich-ta-xua-4656282.html">VnExpress: Cẩm nang Tà Xùa</a> • <a class="underline hover:text-amber-700" target="_blank" rel="noopener noreferrer" href="https://vnexpress.net/48-gio-o-ta-xua-4805169.html">VnExpress: 48 giờ ở Tà Xùa</a> • <a class="underline hover:text-amber-700" target="_blank" rel="noopener noreferrer" href="https://mia.vn/cam-nang-du-lich/top-hang-xe-di-ta-xua-19528">MIA: Nhà xe đi Tà Xùa</a> • <a class="underline hover:text-amber-700" target="_blank" rel="noopener noreferrer" href="https://travelbui.com/chi-phi-du-lich-ta-xua/">Travelbui: Chi phí Tà Xùa</a> • <a class="underline hover:text-amber-700" target="_blank" rel="noopener noreferrer" href="https://phanvantravel.com/kinh-nghiem-di-ta-xua">Phan Văn Travel: Kinh nghiệm</a></p>
+        </section>
+
+        <!-- Popup Modal Hiển Thị Ảnh Địa Điểm -->
+        <div id="place-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 sm:p-6 opacity-0 transition-opacity duration-300">
+            <div class="absolute inset-0 bg-stone-900/70 backdrop-blur-sm" onclick="closePlaceModal()"></div>
+            <div class="relative bg-white rounded-[2rem] w-full max-w-2xl overflow-hidden shadow-2xl transform scale-95 transition-transform duration-300" id="place-modal-content">
+                <div class="px-6 py-5 border-b border-stone-100 flex items-center justify-between bg-stone-50">
+                    <h3 id="modal-place-title" class="font-serif text-xl sm:text-2xl font-bold text-stone-900 pr-4 line-clamp-1">Tên Địa Điểm</h3>
+                    <button onclick="closePlaceModal()" class="w-8 h-8 shrink-0 rounded-full bg-stone-200 hover:bg-stone-300 flex items-center justify-center text-stone-600 transition-colors">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="p-6">
+                    <p class="text-sm font-semibold text-stone-500 mb-4 flex items-center gap-1.5">
+                        <i data-lucide="image" class="w-4 h-4"></i> Ảnh từ Google Maps
+                    </p>
+                    <div class="grid grid-cols-2 gap-3" id="modal-gallery"></div>
+                </div>
+                <div class="px-6 py-5 border-t border-stone-100 bg-stone-50 flex justify-end">
+                    <a id="modal-map-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-sm transition-colors shadow-lg shadow-teal-600/20">
+                        <i data-lucide="map" class="w-4 h-4"></i>
+                        <span>Chỉ đường trên Google Maps</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="bg-stone-950 text-stone-400 py-10 border-t border-stone-800 mt-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+            <div class="flex items-center gap-2 text-white font-serif font-bold text-base">
+                <i data-lucide="compass" class="w-5 h-5 text-amber-400"></i>
+                <span>Săn Mây Tà Xùa 2027</span>
+            </div>
+            <p>TP.HCM – Hà Nội – Tà Xùa • 19/2 – 22/2/2027 • <a href="./" class="underline hover:text-white">Xem chuyến Đà Nẵng – Huế</a></p>
+        </div>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+
+        // ===== Bản đồ địa điểm =====
+        const DAY_COLORS = {1:'#0d9488', 2:'#d97706', 3:'#dc2626', 4:'#7c3aed'};
+        // [tên, vĩ độ, kinh độ, các ngày ghé, loại ('sight'|'food'), từ khóa Google Maps]
+        const TRIP_PLACES = [
+            ["Sân bay Nội Bài (HAN)", 21.2178001, 105.8025514, [1, 4], "sight", "Cang hang khong quoc te Noi Bai"],
+            ["Bò Tơ Quán Mộc Mỹ Đình", 21.0311234, 105.7683466, [1], "food", "Bò Tơ Quán Mộc Mỹ Đình"],
+            ["Bến xe Mỹ Đình", 21.0284297, 105.7782687, [1], "sight", "Ben xe My Dinh Ha Noi"],
+            ["Tà Xùa Clouds Homestay", 21.2795864, 104.4283095, [2, 3, 4, 1], "hotel", "Tà Xùa Clouds Homestay"],
+            ["Thào Coffee Tà Xùa", 21.2779215, 104.4331759, [2, 4], "food", "Thào Coffee Tà Xùa"],
+            ["Nhà hàng H'mông Tà Xùa", 21.2787495, 104.4293557, [2, 3, 4], "food", "Nhà hàng H'mông Tà Xùa"],
+            ["Nhà Hàng A Phủ", 21.2799562, 104.4264168, [2, 4], "food", "Nhà Hàng A Phủ Tà Xùa"],
+            ["Đỉnh Gió Tà Xùa", 21.2884985, 104.4156029, [2], "sight", "Đỉnh Gió - Tà Xùa - Homestay, Cafe & More"],
+            ["Tiệm cà phê Mị ơi", 21.2882281, 104.4157383, [2], "food", "Tiệm cà phê Mị ơi Tà Xùa"],
+            ["Đồi Mây Tà Xùa", 21.2773854, 104.4335432, [2], "food", "Đồi Mây Tà Xùa"],
+            ["Sống lưng khủng long", 21.3045713, 104.464087, [3], "sight", "Sống Lưng Khủng Long - điểm Săn Mây Tà Xùa"],
+            ["Điểm cuối sống lưng khủng long", 21.2977507, 104.4701274, [3], "sight", "Điểm cuối sống lưng khủng Tà Xùa"],
+            ["Mỏm Cá Heo", 21.2623818, 104.5303513, [3], "sight", "Mỏm Cá Heo Tà Xùa"],
+            ["Cây cô đơn Tà Xùa", 21.2652813, 104.5386605, [3], "sight", "Cây cô đơn Tà Xùa"],
+            ["Chị em quán", 21.0315482, 105.7792371, [4], "food", "Chị em quán 18 Phạm Hùng Hà Nội"]
+        ];
+
+        // Lộ trình theo giờ cho animation: stops = [giờ đến, tên (khớp TRIP_PLACES), ghi chú]; legs = [polyline OSRM đã rút gọn, km]
+        const TRIP_TIMELINE = {
+            1: {
+                stops: [["17:10", "Sân bay Nội Bài (HAN)", "Hạ cánh Nội Bài ✈️"], ["18:30", "Bò Tơ Quán Mộc Mỹ Đình", "Ăn tối bò tơ"], ["21:30", "Bến xe Mỹ Đình", "Ra điểm đón xe đêm"], ["04:00", "Tà Xùa Clouds Homestay", "Tới Tà Xùa 🌙"]],
+                legs: [["gbo`C}pwdS`KlL|HdBAvFs]hkBHbE|AdExBrBjEjAtlC_MnrJtMlHs@lm@sM|BFfBuAzP{EdvAg]boB~Fzp@oMlFWbHnAjO`IrHrB`s@xCdlAjRhgB|GvF|D?rF}Mvt@d@JpBiKvAc@tQfIjW~DYhD", 25.2], ["osj_Ce{pdSsC|JoLaD~Fm`@dC}EvMcInBcEnAePlBPm@jC", 2.0], ["ubj_CeyrdSzCyBvNDyiAkK|@lSiUdjAa`A`jDwnAdtBwvAd`Dc\\tpBgYv}@nFpr@sKpo@zA|bAfLjuB_H~a@sG|xAeWxu@Tza@idArgEcMfu@sSds@myCpyCd^zp@fy@tb@h]bg@wFj{@pH`^h@lu@fMn_@nEtd@NpcA|b@`~DeBdK{iAxcAii@xj@aIvOtYjb@k@b[bObYqNv`@zOtb@pRrVR|TpJdRbDjc@hMxl@_R|_@xArXyIdr@xOlJfBnFqDlbA|ArkAzU|e@gg@dHqsDnyAo}Aj]so@f@gQqBqe@~T}WsFiCfNuFxDm@jJaDrCsArRwQdRIty@{Cdb@gQpd@wZrOcRfPqRfBuDdGwa@zTqCtJeUlWgCpp@fL`Pf@vHmEnKa@bm@yGx^lCr[iBbL|Kd`@jc@zSnBf]fOdMtb@e@nDzDm@z`@sLflAdEji@{Ove@rMxUdVbAnOfZfB~t@hQ|hA{Bf]hGxQ}HvFg@|FzEzSvNnGaK|VzJ|Q_KhSkBtPwQdOiZnNo|A~`Bmp@b\\AnZhN`J}AhMyC|CLfH~KzCbFnRtF~AcClG`AxToFxNlAzQoI~HeIxR[|Ik^pb@cd@jeAkNxpAFrKxI|Zm@xR{IxMcCzTiEjGqLcBkg@~IwXl`@n@pLfJzG~ChK}Vx`@yFne@}HrHbGza@wB~NeJ~HuIz\\}n@lu@iIpTySlS}G|`@wN|G_^bb@cX|KeGpLo@lBdOnT{CjMjEnDnChKrBpVoApHhJdFqAvPvE|Zm^vn@s]d\\iIzQ_Ax[{D~MaIpAi^rl@jE~J~Ei@lDnCjBtH}ErGfAdGd\\`MiQ|GmGi@wBnE|CdWbDhEf@ho@cBvMtAjFqI`V{Kfw@eDfKsIhCuEdc@vCtGcHtHaBtJ{R|IkC`KM`OkEfLh@j\\mMnMdCbPnKtDb@hKwTvt@yP``@qHfIwCxUtBnF|LfDbRtVvD|Qt_@`_@MvVhKtQfMxiA_CdMPtRdQvf@eBpVeVzJmJtJgAjTdBfPgClOuTx[\\lHtDvGnf@dZ|@jLvEqBbQdCvG~Itt@r[a@rq@_NlZaCxUxKhMrFbOhMfItPdz@bc@~N`\\pEd_@|Z`WfC|g@sCtLzCvQpi@nQjDbJ`LrU~IIzGtItQ`C|Pxh@lIrY|@~RdFf^gIzk@cGzN`SkCbIxAfU{CfRf@fSnBdDhXtGwElTuHnIeE`SkOjVaJhW_Ad[wK|TaDx[{`@hgAs@pOiQxVkGpg@xD|J{C`@iFhQzDzf@sSbEoOfa@gFuAqMbYxBvLqElLbD|PwIbTXxS{EdFuF^_KlTvAzUaBjDhChFzFV}Cb\\bDfTaDhIrBpBkIn_@eGbAgI`TkBpPlCnCLbPuE`MmDVHpDbDb@gJf@bBdCmH`FVdGkInMeC`Zv@nXeA`DiHhCfE~M}AjGsEhCqG~VDfMuI~P_Fxc@kCpEEtF|FjNwIrBgFrGcEiAiAfBmBkHyQqInHgHoOqGmAcGyAlDfBlF~FhBoK|QdFzAmB~B`AlFsN}QwGb@rD}GwEkBfBoMiI_DkCeG~JmHkH_MzHmF}AuJ~FmI{C}C`BkKaDgLpIwFjF}VqJbIWlF_EE}EfFaFvc@sIxE{D`L{Ej@fB|N{KvGw@nFeFTaA|GnBbCmGpIHnGiWzMkA|C{ZdC{@rCtErJaEpJ", 195.0]]
+            },
+            2: {
+                stops: [["05:15", "Tà Xùa Clouds Homestay", "Chào buổi sáng Tà Xùa"], ["05:30", "Thào Coffee Tà Xùa", "Cà phê ngắm mây ☁️"], ["07:30", "Nhà hàng H'mông Tà Xùa", "Ăn sáng"], ["09:00", "Tà Xùa Clouds Homestay", "Check in, ngủ bù"], ["11:30", "Nhà Hàng A Phủ", "Ăn trưa A Phủ"], ["12:45", "Tà Xùa Clouds Homestay", "Về nghỉ"], ["15:30", "Đỉnh Gió Tà Xùa", "Thăm Đỉnh Gió"], ["16:45", "Tiệm cà phê Mị ơi", "Cà phê chờ hoàng hôn 🌅"], ["18:30", "Đồi Mây Tà Xùa", "Lẩu nướng Đồi Mây"], ["20:00", "Tà Xùa Clouds Homestay", "Ngủ sớm 😴"]],
+                legs: [["md{`C}ck|RnCuEp@eDmEsIK}AfAoAtECpAg@Ic@", 0.8], ["_zz`Ckbl|RHb@qAf@uEBkAzAzExKq@hBXjA", 0.6], ["e_{`Cojk|RcATcBzD", 0.2], ["md{`C}ck|RiAxJ", 0.2], ["wf{`Ccxj|RhAyJ", 0.2], ["md{`C}ck|Ry@|Cm@nNmEbHUfDiCWo@t@yBhGRbB{@tBoDK}A`Ah@rCuEIkB|FsBt@kAdDgJvF", 2.0], ["c||`Coth|Rt@[", 0.0], ["mz|`Ckuh|RpH{EjAeDrBu@jB}FtEHi@sC|AaAnDJz@uBScBnCkHbDBTgDlEcHl@oNzFoOmE}IK}AfAoAdBVvG_BHoA", 2.8], ["uvz`Csdl|RInAwG~AeBWgAnAJ|AlErIq@dDoCtE", 0.8]]
+            },
+            3: {
+                stops: [["05:15", "Tà Xùa Clouds Homestay", "Xe ôm đi săn mây"], ["06:10", "Sống lưng khủng long", "Bình minh Sống lưng khủng long 🌄"], ["07:30", "Điểm cuối sống lưng khủng long", "Đi bộ tới điểm cuối 🥾"], ["09:30", "Sống lưng khủng long", "Quay ra bãi xe"], ["11:30", "Nhà hàng H'mông Tà Xùa", "Ăn trưa"], ["13:00", "Tà Xùa Clouds Homestay", "Nghỉ trưa"], ["15:00", "Mỏm Cá Heo", "Mỏm Cá Heo"], ["16:15", "Cây cô đơn Tà Xùa", "Cây cô đơn, hoàng hôn"], ["18:15", "Tà Xùa Clouds Homestay", "Về ăn tối ở homestay"]],
+                legs: [["md{`C}ck|RwBdPuEbBc@|@{CP_AvAuDKaBoAqDx@F`FeC{@c@jBqAJWhBgD~@ZjCc@jBiCtAoAqBoAJRrEeC^k@w@o@TqBlDmDfBIfC{BnAyAi@iEdA}BmFsACyAiCqA[vAsDsDqQFiC`AQbAmBs@eEqFaCwAkJqD{EuD`@aBzC`@nDg@hC_Bv@JzDkAfBUnHiC`FwCiDqBdAaBy@iC{FoBjAcBdDsFgDhAgLwAyCdBy@n@qCYaBoF{Ae@wA{Aq@}D@wF{CyAbBgAYyAjA{@kC_CkALkCk@oAsFbAsDo@t@qBzBWrEeDf@yCSaBuDqFcBuHgBgAlIyF}AoCEeEcAeCrCkADwBs@aAjA_BFuCoB{AhA{AXcDwAsJ}Au@n@yAvAa@f@sDjDcCGcEaAwAhFoNbHcCXw@qCkBcB}IkAm@d@cBjEyBl@gJxBa@vI_GXwFfHkH", 12.2], ["q``aCqcr|Rri@wd@", 1.5], ["}u~`Ciis|Rsi@vd@", 1.5], ["q``aCqcr|RgHjHYvFwI~FyB`@m@fJkExBe@bBjAl@bB|IpCjBYv@cHbCiFnN`AvAFbEkDbCg@rDwA`@o@xA|At@vArJYbDiAzAnBzAGtCkA~Ar@`AEvBsCjAbAdCDdE|AnCmIxFfBfAbBtHtDpFR`Bg@xCsEdD{BVu@pBrDn@rFcAj@nAMjC~BjAz@jCxAkAfAXxAcBvFzC|DAzAp@d@vAnFzAX`Bo@pCeBx@vAxCiAfLrFfDbBeDnBkAhCzF`Bx@pBeAvChDhCaFToHjAgBK{D~Aw@f@iCa@oD`B{CtDa@pDzEvAjJpF`Cr@dEcAlBaAPGhCrDpQwArDpAZxAhCrAB|BlFhEeAxAh@zBoAHgClDgBpBmDn@Uj@v@dC_@SsEnAKnApBhCuAb@kB[kCfD_AViBpAKb@kBdCz@GaFpDy@`BnAtDJ~@wAzCQb@}@tEcBhAqFEeDvCiIbAU", 12.4], ["e_{`Cojk|RcATcBzD", 0.2], ["md{`C}ck|R`EqJuEsJCgA~@kAlBRhG_BzDTlCeB`Bh@vASjA}CxGcBxIoHtCgAIoGdB}DfDsCoBcC`A}GdFUEqC|@}AzKwG`@_D{AaBHqBw@iCzEk@FuBtBC|@gHvBwBhD?p@aBa@}AbEgMcAgCHyE~A{AXsD|EgF`Cd@|@_@]iCt@cBfCQvCwEsDy@sEPmAoA]_IbF}Eg@yF\\sBmBgCm@eNzEqE[}Dn@kG~DkIj@gD|Ca@WeHzCaHsFgO@_JaA{Ch@oI}DaBaIsJDgBfBmCaBgEZ{BmBuAHmBcAoCaEUo@eBrAgClEeABwBvAyAl@cEe@sJpBaCEkDaAsCkH{CM_AbBwAdCFTwBvEiGkBWoCmDDkC`B}Dg@cHcCyFyDsEx@qIhE{MkBW}B~BkBwB?oB_CKi@oDmAe@wBbA~BgDqDuFsAuEtC_AJgAuEaTrHqOpAoF_@sGkBqB|Bv@jBhDrDhA~AGcCuAwEgKEqNpB[", 15.3], ["{xw`Cua_}RqBZ]mCxAmClEcUqBsDuD_A_@yAoC]mBcB{Gy@gB}AhAyDxA?hAfB", 1.4], ["_kx`Csu`}RiAgByA?iAxDfB|AzGx@lBbBnC\\^xAtD~@pBrDmEbUyAlCt@xFQdKvEfKbCtA_BFsDiAkBiD}Bw@jBpB^rGqAnFsHpOtE`TKfAuC~@rAtEpDtF_CfDvBcAlAd@h@nD~BJ?nBjBvB|B_CjBViEzMy@pIxDrEbCxFf@bHaB|DEjCnClDjBVwEhGUvBeCGcBvAL~@jHzC`ArCDjDqB`Cd@rJm@bEwAxACvBmEdAsAfCn@dB`ETbAnCIlBlBtA[zB`BfEgBlCEfB`IrJ|D`Bi@nI`AzCA~IrFfO{C`HVdH}C`@k@fD_EjIo@jGZ|D{EpEl@dNlBfC]rBf@xFcF|E\\~HlAnArEQrDx@wCvEgCPu@bB\\hC}@^aCe@}EfFYrD_BzAIxEbAfCcEfM`@|Aq@`BiD?wBvB}@fHuBBGtB{Ej@v@hCIpBzA`Ba@~C{KvG}@|ADpCeFTaA|GnBbCgDrCeB|DHnGuCfAyInHyGbBkA|CwARaBi@mCdB{DUiG~AmBS_AjABfAtErJaEpJ", 16.7]]
+            },
+            4: {
+                stops: [["07:00", "Tà Xùa Clouds Homestay", "Ngày cuối rồi!"], ["07:15", "Nhà hàng H'mông Tà Xùa", "Ăn sáng"], ["08:15", "Thào Coffee Tà Xùa", "Cà phê ngắm mây"], ["10:00", "Tà Xùa Clouds Homestay", "Check out"], ["11:00", "Nhà Hàng A Phủ", "Ăn trưa sớm"], ["12:00", "Tà Xùa Clouds Homestay", "Lên xe về Hà Nội 🚌"], ["18:00", "Chị em quán", "Ăn tối Hà Nội"], ["20:00", "Sân bay Nội Bài (HAN)", "Tới Nội Bài ✈️"]],
+                legs: [["md{`C}ck|RbB{DbAU", 0.2], ["e_{`Cojk|RYkAp@iB{EyKjA{AtECpAg@Ic@", 0.6], ["_zz`Ckbl|RHb@qAf@uEBgAnAJ|AlErIq@dDoCtE", 0.8], ["md{`C}ck|RiAxJ", 0.2], ["wf{`Ccxj|RhAyJ", 0.2], ["md{`C}ck|R`EqJuEsJz@sCzZeCjA}ChW{MIoGlGqIoBcC`A}GdFUv@oFzKwGgB}NzEk@zDaLrIyE`Fwc@|EgF~DDVmFpJcIkF|VqIvF`DfLaBjKzC|C_GlI|AtJ{HlFjH~L_KlHjCdGhI~CgBnMvEjBsD|GvGc@rN|QaAmFlB_CeF{AnK}Q_GiBgBmFxAmDlAbGnOpGoHfHxQpIlBjHhAgBbEhAfFsGvIsB}FkNDuFjCqE~Eyc@tI_QEgMpG_WrEiC|AkGgE_NhHiCdAaDw@oXdCaZjIoMWeGlHaFcBeCfJg@cDc@IqDlDWtEaMMcPmCoCjBqPfIaTdGcAjIo_@sBqB`DiIcDgT|Cc\\{FWiCiF`BkDwA{U~JmTtF_@zEeFYySvIcTcD}PpEmLyBwLpMcYfFtAnOga@rScE{D{f@hFiQzCa@yD}JjGqg@hQyVr@qOz`@igA`Dy[vK}T~@e[`JiWjOkVdEaStHoIvEmTiXuGoBeDg@gSzCgRyAgUjCcI{NaS{k@bGg^fI_SeFsY}@yh@mIaC}PuIuQH{GsU_JcJaLoQkDwQqi@uL{C}g@rCaWgCe_@}Za\\qEcc@_OuPez@iMgIsFcOyKiM`CyU~MmZ`@sq@ut@s[wG_JcQeCwEpB}@kLof@eZuDwG]mHtTy[fCmOeBgPfAkTlJuJdV{JdBqVeQwf@QuR~BeMgMyiAiKuQLwVu_@a_@wD}QcRuV}LgDuBoFvCyUpHgIxPa`@vTwt@c@iKoKuDeCcPlMoMi@k\\jEgLLaOjCaKzR}I`BuJbHuHwCuGtEec@rIiCdDgKzKgw@pIaVuAkFbBwMg@io@cDiE}CeWvBoElGh@hQ}Ge\\aMgAeG|EsGkBuHmDoC_Fh@kE_Kh^sl@`IqAzD_N~@y[hI{Qr]e\\l^wn@wE}ZpAwPiJeFnAqHsBqVoCiKkEoDzCkMeOoTn@mBdGqLbX}K~]cb@vN}G|G}`@xSmShIqT|n@mu@tI{\\dJ_IvB_OcG{a@|HsHxFoe@|Vy`@_DiKgJ{Go@qLvXm`@jg@_JpLbBhEkGbC{TzIyMl@yRyI}ZGsKjNypAbd@keAj^qb@Z}IdIyRnI_ImA{QnFyNaAyTbCmGuF_BcFoR_L{CMgHxC}C|AiMiNaJ@oZlp@c\\n|A_aBhZoNvQeOjBuP~JiS{J}Q`K}VwNoG{E{Sf@}F|HwFiGyQzBg]iQ}hAgB_u@oOgZeVcAsMyUzOwe@eEki@rLglAl@{`@oD{Dub@d@gOeMoBg]kc@{S}Ke`@hBcLmCs[xGy^`@cm@lEoKg@wHgLaPfCqp@dUmWpCuJva@{TtDeGpRgBbRgPvZsOfQqd@zCeb@Huy@vQeRrAsR`DsCl@kJtFyDhCgN|WrFxd@wRt`ALfYaGdeAuUpsDoyAre@cHgT_f@}AskApDmbAgBoFyOmJxIer@yAsX~Q}_@iMyl@cDkc@qJeRS}TqRsV{Oub@pNw`@cOcYj@c[uYkb@`IwOhi@yj@ziAycAdBeK}b@a~DOqcAoEud@wKwYsBk_@z@gZuHm\\zFi}@k^ah@kz@cd@i[wn@dqAuuAbdAa`AxQmk@t[oaB|x@}eDU{a@dWyu@rG}xA~G_b@gLkuB{A}bAhLio@yFcp@|[qgAnSizA`GsSfuAazCrnA{sB~~@_gDfWozAxF_CdVtD", 193.6], ["evj_Cg_sdSA{@fGj@u@rHgCx@uBgGq\\El@wK_e@_@ikAoEilAkRas@yCoHqBaQ{IgHy@eEXsp@pNcoB_G{oAdZ_WdFyCCoCbBwf@bMeM`BorJwMulCbMaEkA{BqCu@eDFgE~i@{sCsA[yD|RH_FqBLgA`AoElQcCk@yJeM", 25.7]]
+            }
+        };
+
+        (function initTripMap() {
+            const mapEl = document.getElementById('trip-map');
+            if (!mapEl || typeof L === 'undefined') return;
+            const map = L.map(mapEl, { scrollWheelZoom: false }).setView([21.2, 105.1], 9);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_5ga4_1_048456882a5dde52e6e3d91b', {
+                maxZoom: 19,
+                subdomains: 'abcd',
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+            }).addTo(map);
+
+            const layer = L.layerGroup().addTo(map);
+            let currentDay = 'all';
+            const dayLabel = ds => ds.map(d => 'Ngày ' + d).join(', ');
+
+            function makeIcon(day, kind) {
+                if (kind === 'hotel') {
+                    return L.divIcon({
+                        className: '',
+                        html: '<div style="width:28px;height:28px;border-radius:8px;background:#1c1917;border:3px solid ' + DAY_COLORS[day] +
+                              ';box-shadow:0 1px 5px rgba(0,0,0,.5);font-size:15px;line-height:22px;text-align:center">🏨</div>',
+                        iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14]
+                    });
+                }
+                const radius = kind === 'food' ? '4px' : '50%';
+                return L.divIcon({
+                    className: '',
+                    html: '<div style="width:22px;height:22px;border-radius:' + radius + ';background:' + DAY_COLORS[day] +
+                          ';border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);color:#fff;font:700 11px/18px sans-serif;text-align:center">' + day + '</div>',
+                    iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -11]
+                });
+            }
+
+            function render(skipFit) {
+                layer.clearLayers();
+                const showFood = document.getElementById('map-show-food').checked;
+                const pts = [];
+                TRIP_PLACES.forEach(([name, lat, lng, days, kind, q]) => {
+                    if (kind === 'food' && !showFood) return;
+                    if (currentDay !== 'all' && !days.includes(Number(currentDay))) return;
+                    const day = currentDay === 'all' ? days[0] : Number(currentDay);
+                    const url = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+                    const m = L.marker([lat, lng], { icon: makeIcon(day, kind), title: name });
+                    m.bindPopup(() => {
+                    const thumb = placeImagesFor(name)[0];
+                    return '<div style="font-family:inherit;width:220px">' +
+                        (thumb ? '<img src="' + thumb + '" alt="" loading="lazy" onerror="this.remove()" class="map-photo-open" data-name="' + name.replace(/"/g, '&quot;') + '" data-url="' + url + '" style="width:100%;height:120px;object-fit:cover;border-radius:10px;margin-bottom:6px;cursor:zoom-in">' : '') +
+                        '<strong>' + name + '</strong><br><span style="font-size:12px;color:#57534e">' +
+                        (kind === 'food' ? 'Quán ăn' : kind === 'hotel' ? 'Khách sạn' : 'Tham quan') + ' • ' + dayLabel(days) + '</span><br>' +
+                        '<button type="button" class="map-photo-open" data-name="' + name.replace(/"/g, '&quot;') + '" data-url="' + url + '" style="font-weight:700;color:#0f766e;background:none;border:0;padding:0;cursor:pointer">📷 Xem ảnh</button> · ' +
+                        '<a href="' + url + '" target="_blank" rel="noopener noreferrer" data-no-modal style="font-weight:700;color:#b45309">Chỉ đường →</a></div>';
+                    }, { maxWidth: 240 });
+                    m.addTo(layer);
+                    pts.push([lat, lng]);
+                });
+                if (pts.length && !skipFit) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+            }
+
+            function setFilter(day) {
+                currentDay = day;
+                document.querySelectorAll('.map-filter').forEach(b => {
+                    const on = b.dataset.day === day;
+                    b.classList.toggle('bg-stone-900', on);
+                    b.classList.toggle('text-white', on);
+                    b.classList.toggle('bg-stone-100', !on);
+                    b.classList.toggle('text-stone-800', !on);
+                });
+                render();
+            }
+
+            // ===== Animation: xe chạy theo lịch trình từng ngày =====
+            const PLACE_BY_NAME = Object.fromEntries(TRIP_PLACES.map(p => [p[0], p]));
+            const DAY_TITLES = { 1: 'Ngày 1 • 19/2', 2: 'Ngày 2 • 20/2', 3: 'Ngày 3 • 21/2', 4: 'Ngày 4 • 22/2' };
+            const KIND_EMOJI = { food: '🍜', sight: '📸', hotel: '🏨' };
+            const animLayer = L.layerGroup().addTo(map);
+            const playBtn = document.getElementById('trip-play');
+            const stopBtn = document.getElementById('trip-stop');
+            const hud = document.getElementById('trip-hud');
+            const hudEl = k => hud.querySelector('[data-h="' + k + '"]');
+            let runId = 0, playing = false, paused = false, finished = false, playScope = 'all';
+
+            function decodePolyline(str) {
+                let i = 0, lat = 0, lng = 0;
+                const out = [];
+                while (i < str.length) {
+                    for (let k = 0; k < 2; k++) {
+                        let r = 0, sh = 0, b;
+                        do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+                        const d = (r & 1) ? ~(r >> 1) : (r >> 1);
+                        if (k === 0) lat += d; else lng += d;
+                    }
+                    out.push([lat / 1e5, lng / 1e5]);
+                }
+                return out;
+            }
+            const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+            const fmtTime = m => { m = Math.round(m); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+            const cancelled = id => id !== runId;
+
+            // Chờ ms mili-giây, có tính tạm dừng; kết thúc sớm nếu đã bấm Dừng
+            const wait = (ms, id) => new Promise(res => {
+                let left = ms, last = performance.now();
+                (function tick(now) {
+                    if (cancelled(id)) return res();
+                    if (!paused) left -= now - last;
+                    last = now;
+                    if (left <= 0) return res();
+                    requestAnimationFrame(tick);
+                })(last);
+            });
+            const flyTo = (bounds, id) => new Promise(res => {
+                let done = false;
+                const finish = () => { if (!done) { done = true; res(); } };
+                map.once('moveend', finish);
+                map.flyToBounds(bounds, { paddingTopLeft: [40, 150], paddingBottomRight: [40, 40], maxZoom: 15, duration: 0.8 });
+                setTimeout(finish, 1300);
+            }).then(() => wait(150, id));
+
+            const carIcon = (emoji, color) => L.divIcon({
+                className: '', iconSize: [40, 40], iconAnchor: [20, 20],
+                html: '<div class="trip-car" style="border-color:' + color + '"><span class="trip-car-emoji">' + emoji + '</span></div>'
+            });
+            function pulse(place, color) {
+                const m = L.marker([place[1], place[2]], {
+                    interactive: false,
+                    icon: L.divIcon({ className: '', iconSize: [64, 64], iconAnchor: [32, 32], html: '<div class="trip-pulse" style="border-color:' + color + '"></div>' })
+                }).addTo(animLayer);
+                setTimeout(() => animLayer.removeLayer(m), 1600);
+            }
+            function hudSet(day, o) {
+                hud.classList.remove('hidden');
+                hud.style.borderColor = DAY_COLORS[day];
+                const dayEl = hudEl('day');
+                dayEl.textContent = DAY_TITLES[day];
+                dayEl.style.background = DAY_COLORS[day];
+                hudEl('bar').style.background = DAY_COLORS[day];
+                if (o.clock !== undefined) hudEl('clock').textContent = o.clock;
+                if (o.step !== undefined) hudEl('step').textContent = o.step;
+                if (o.km !== undefined) hudEl('km').textContent = o.km;
+                if (o.title !== undefined) hudEl('title').textContent = o.title;
+                if (o.sub !== undefined) hudEl('sub').textContent = o.sub;
+                if (o.bar !== undefined) hudEl('bar').style.width = (o.bar * 100).toFixed(1) + '%';
+            }
+
+            function animateLeg(car, pts, color, durMs, id, onProgress) {
+                const cum = [0];
+                for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + map.distance(pts[i - 1], pts[i]));
+                const total = cum[cum.length - 1] || 1;
+                const trail = L.polyline([pts[0]], { color, weight: 5, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }).addTo(animLayer);
+                const emojiEl = () => car.getElement() && car.getElement().querySelector('.trip-car-emoji');
+                return new Promise(res => {
+                    let elapsed = 0, last = performance.now(), seg = 1;
+                    function frame(now) {
+                        if (cancelled(id)) return res();
+                        if (!paused) elapsed += now - last;
+                        last = now;
+                        const f = Math.min(1, elapsed / durMs);
+                        const e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+                        const d = e * total;
+                        while (seg < pts.length - 1 && cum[seg] < d) seg++;
+                        const a = pts[seg - 1], b = pts[seg];
+                        const t = Math.min(1, Math.max(0, (d - cum[seg - 1]) / ((cum[seg] - cum[seg - 1]) || 1)));
+                        const pos = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                        car.setLatLng(pos);
+                        trail.setLatLngs(pts.slice(0, seg).concat([pos]));
+                        const dx = b[1] - a[1], dy = b[0] - a[0];
+                        const el = emojiEl();
+                        if (el && Math.abs(dx) > Math.abs(dy) * 0.3) el.style.transform = dx > 0 ? 'scaleX(-1)' : '';
+                        onProgress(e);
+                        if (f < 1) requestAnimationFrame(frame); else res();
+                    }
+                    requestAnimationFrame(frame);
+                });
+            }
+
+            async function playDay(day, id) {
+                const tl = TRIP_TIMELINE[day];
+                const color = DAY_COLORS[day];
+                const stops = tl.stops;
+                const legs = tl.legs.map(([enc, km]) => ({ pts: decodePolyline(enc), km }));
+                setFilter(String(day));
+                animLayer.clearLayers();
+                legs.forEach(l => L.polyline(l.pts, { color, weight: 3, opacity: 0.35, dashArray: '4 8', interactive: false }).addTo(animLayer));
+                const start = PLACE_BY_NAME[stops[0][1]];
+                const car = L.marker([start[1], start[2]], { icon: carIcon(day === 1 || day === 4 ? '🚌' : '🛵', color), zIndexOffset: 1000, interactive: false }).addTo(animLayer);
+                car.bindTooltip(stops[0][2], { permanent: true, direction: 'top', offset: [0, -22], className: 'trip-tip' }).openTooltip();
+                const totalKm = legs.reduce((sum, l) => sum + l.km, 0);
+                let doneKm = 0;
+                hudSet(day, { clock: stops[0][0], step: '1/' + stops.length, km: '0 / ' + Math.round(totalKm) + ' km', title: stops[0][2], sub: stops[0][1], bar: 0 });
+                pulse(start, color);
+                await wait(1600, id);
+                for (let i = 0; i < legs.length; i++) {
+                    if (cancelled(id)) return;
+                    const from = stops[i], to = stops[i + 1], leg = legs[i];
+                    const place = PLACE_BY_NAME[to[1]];
+                    await flyTo(L.latLngBounds(leg.pts), id);
+                    if (cancelled(id)) return;
+                    car.setTooltipContent('→ ' + to[2]);
+                    hudSet(day, { title: '→ ' + to[2], sub: 'Đang chạy tới ' + to[1] + ' (' + leg.km.toLocaleString('vi-VN') + ' km)' });
+                    const t0 = toMin(from[0]);
+                    let t1 = toMin(to[0]);
+                    if (t1 < t0) t1 += 1440;
+                    const dur = Math.min(4500, 900 + 420 * Math.sqrt(leg.km));
+                    await animateLeg(car, leg.pts, color, dur, id, e => hudSet(day, {
+                        clock: fmtTime(t0 + (t1 - t0) * e),
+                        km: Math.round(doneKm + leg.km * e) + ' / ' + Math.round(totalKm) + ' km',
+                        bar: (i + e) / legs.length
+                    }));
+                    if (cancelled(id)) return;
+                    doneKm += leg.km;
+                    car.setTooltipContent((KIND_EMOJI[place[4]] || '📍') + ' ' + to[2]);
+                    hudSet(day, { clock: to[0], step: (i + 2) + '/' + stops.length, title: to[2], sub: to[1] });
+                    pulse(place, color);
+                    await wait(1300, id);
+                }
+                if (cancelled(id)) return;
+                if (day === 4) car.setIcon(carIcon('✈️', color));
+                car.setTooltipContent(day === 4 ? '✈️ Bay về Sài Gòn, hẹn gặp lại Tà Xùa!' : '🎉 Xong ' + DAY_TITLES[day].split(' • ')[0].toLowerCase() + '!');
+                hudSet(day, { sub: 'Tổng quãng đường ~' + Math.round(totalKm) + ' km' });
+                map.flyToBounds(L.latLngBounds(legs.flatMap(l => l.pts)), { paddingTopLeft: [40, 150], paddingBottomRight: [40, 40], maxZoom: 14, duration: 1 });
+                await wait(2200, id);
+            }
+
+            function updateButtons() {
+                playBtn.textContent = playing ? (paused ? '▶ Tiếp tục' : '⏸ Tạm dừng') : (finished ? '↻ Chạy lại' : '▶ Chạy hành trình');
+                stopBtn.classList.toggle('hidden', !playing && !finished);
+            }
+            function stopTrip() {
+                runId++;
+                playing = paused = finished = false;
+                animLayer.clearLayers();
+                hud.classList.add('hidden');
+                updateButtons();
+            }
+            async function playTrip() {
+                if (playing) { paused = !paused; updateButtons(); return; }
+                if (!finished) playScope = currentDay;
+                const id = ++runId;
+                playing = true; paused = false; finished = false;
+                updateButtons();
+                const days = playScope === 'all' ? [1, 2, 3, 4] : [Number(playScope)];
+                for (const d of days) {
+                    await playDay(d, id);
+                    if (cancelled(id)) return;
+                }
+                playing = false; finished = true;
+                updateButtons();
+            }
+            playBtn.addEventListener('click', playTrip);
+            stopBtn.addEventListener('click', () => { const scope = playScope; stopTrip(); setFilter(scope); });
+
+            document.querySelectorAll('.map-filter').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    stopTrip();
+                    setFilter(btn.dataset.day);
+                });
+            });
+            document.getElementById('map-show-food').addEventListener('change', () => render(playing || finished));
+            map.once('focus', () => map.scrollWheelZoom.enable());
+            render();
+        })();
+
+        // Menu trên cùng: tô sáng mục đang xem khi cuộn
+        (function navScrollSpy() {
+            const links = [...document.querySelectorAll('#top-nav-links a[href^="#"]')];
+            const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+            let ticking = false;
+            function update() {
+                ticking = false;
+                const y = window.scrollY + 120;
+                let current = null;
+                sections.forEach(sec => { if (sec.offsetTop <= y) current = sec.id; });
+                links.forEach(a => a.classList.toggle('nav-active', a.getAttribute('href') === '#' + current));
+            }
+            window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+            update();
+        })();
+
+        const placeModal = document.getElementById('place-modal');
+        const placeModalContent = document.getElementById('place-modal-content');
+        const modalTitle = document.getElementById('modal-place-title');
+        const modalGallery = document.getElementById('modal-gallery');
+        const modalMapLink = document.getElementById('modal-map-link');
+
+        const PLACE_IMAGES = {};
+
+        // Ảnh thật từ Google Maps (lấy từ trang địa điểm), ưu tiên trước ảnh dự phòng
+        const GMAP_PHOTOS = {
+            "sống lưng khủng long": [
+                "grass-cs/AL4_8Wg0gfnWERe618teBUkPaZEW31FM-pZ-VELksNJUBetwD0Qw0KeZV7QXQgL2Ukgfpz6FAckMYbEgpUDIAXmEJ6QBEY2ltsvfFNAQ5pdWNXaOa03sGpz5gl3MOFjpOGUMSl901R51MQ",
+                "gps-cs-s/ALf8eb60qLorbdzD0p2PjZg73U_CR-awL7BkW0GGnWx3F2DYl8vptqh7vrzD8KdIOI_6FApM0B1dYnUP8YouGH8JzBKmiiwDDm4M2VqqZf7wvgki6Jnsz3MpncMbBGW7gOaZctwheBbryVgaG3E"
+            ],
+            "cây cô đơn": [
+                "grass-cs/AL4_8Wjy9INC10oLXVczVDHyQTd77KebvrA6uzYEv0IPK03LicAMjfqRfU-f7si42gAN4F1L_xII8-io4_4VnnP9H6rjMi27c80GD_FLbMR-9Aleh8OxbnR3a4oGkj7FPsc1-Ob5p4pkXoZ-P2yd",
+                "gps-cs-s/ALf8eb54bT_jCZFy-qhEBuztogg-qo3tMM6_qYvpH1ladjxFcphXTWGZyJtjD8GMVx-CNaXpeQWGliWox_slvZ2VxSW5T9dGKGPzNiWdNmUUtbOiQuLN59OubksFTzuzB6glVXecWRWc87zuwJo"
+            ],
+            "mỏm cá heo": [
+                "grass-cs/AL4_8Wj5-0XMyVW19GlbnA-vXNDcuPSi0KcArQljkpXzmfrmxN3lOhC4CyZnM__3_mvCcbw6VBsbktd_6j0eXHprAYRtRwUNhHETqOUcCUKdSRSTrvohpGOJnRZSfqV07O25mNfKbDKTTg",
+                "gps-cs-s/ALf8eb5rMrBoYdK2BZ1pZ9KvLFKVRWAcl8X7qqRz4y0YOR_0z28endfEsmou4VO5YsdMokQSSAWWnwF-_fVNTMmiFdV6HTBxoG1xl6_iORffIPl4lzGbTlO_UmUxDYfbIFMRzsAx7DICSdoQO_F8",
+                "gps-cs-s/ALf8eb7c9UuG-cK1dvv6GfwKYFLMivrttGpOrdWA2oxqn2NMNJPksCkuirv4eziaCm3dSaajqNXx4DHoe7-lBcmWDVJWPAs8DdmmsgwEtgg-BDIaHibVPHzym7JdWDeeh6s2TtBUbg5sfUnfLf5K"
+            ],
+            "đỉnh gió": [
+                "grass-cs/AL4_8WiYLAX3TUJG6riOUagDWHobKuPLz-_AP2VxPTgMlcm6QATzzJ8jr48XQWSL_iHZPr8-dTvl23dYD3n0uAC5eS7EUYZ2X4kTxtAigeyvAOPz4pJ24Xr9finl4vDX3p87mwA1mlCRdyokdrTc",
+                "gps-cs-s/ALf8eb58c2u-FSKRWM_MFO-TJCU6fNB_BlRMlYLCWZ9FASWn3QP21JZ8m8tKgs3X7Lx9gCYI69uXCj-yQfxsgnOLCjlMkKgu3CVmIvhKur82KlZFqhB2l5bx_WvhmhkVwNhcqQ7IAGAyE0fBfmA"
+            ],
+            "thào coffee": [
+                "grass-cs/AL4_8WibUiVKv1kSa0KuePXEo_6l4-fah2TdT6UIz4xRuosMwC0T8pQg4E293DU2OQOg0JWI4FNSliVm1DBhupYW93BHKpSyZzL87gGnZuFCyXEs-C50zbW5VKnyyyIE3wHfwohUT_pICRazAFg",
+                "grass-cs/AL4_8WiIsao-RbjzWHKJrLize5GtxW_N7sOQ1LPs8lbeqIdeYjHdlc-on-2HIOzlv52lzXKOhVYg7QiW9sbyKUOoAFdUJ14iPxV39ZRth73V5aQ35xvqUm_ybs7VEi9clBrwIdOUM_8EINHMF1fM",
+                "grass-cs/AL4_8WhcRdenD5cmyvaZOwsx8Tqm7XmkUm8hU9xerWBpJ256crziifUiyw4L203886e9wPK3CwpTFbQfj0Virck1r7Jt6584qmL6Xz-paQQyyY45m40KY5C0Axz_D1YiW38IzhDh8414NQ"
+            ],
+            "a phủ": [
+                "grass-cs/AL4_8WjTNQfoCmW4bhj27TUkLUQoIjKMEV9pzlRkO9Z5UuuvgUycSvhGhPlLbLiQtsQDYRYmqQpFShYY7Irbs5LEMvodyDGxIFagLu_zEYEsHj2URK5zMz5t_EqjLj9MAT-PunvJ1-pACbhXLK_3",
+                "grass-cs/AL4_8WiY2ojA6uXCKgYakF9AtwG7GtE2D9GJIq0ecrEbOLk3aXPe4KJ2C454lrJhcnZuZ0XrFnxgZdVr6rwY9fxvkG_9HomKbUqt8qW16iZOd4EigTQYrJuc_3DMKpGHKS8IidrpsAmM3UdQ7XUE",
+                "grass-cs/AL4_8Wg1n9VFLxOpmugxUvXL-4_PaqEk-03_Mg73t7wXtLpK7l5yY1udhzg0_t3eSir6Rmc1pkR2Wt2MmkmVEkYeu6lD_GP4_Ui01ZZxiVtg7L5d0YkcCccAGDaaoa58W6tSpZDvilbW"
+            ],
+            "h'mông": [
+                "grass-cs/AL4_8Wi25svRKc4KK69wY5yxtScUSpe-ekKp2_4BI4wbhiwZDEdsXq0ONrj_FcqDCwFl6kquKIgrfmQKf3Hdsrw0afclFVOouZepvVxhWDPTy804zGx1Q-C7pxMxFd2pvSp5AiGght2JZuC8oGge",
+                "grass-cs/AL4_8WgiZcKHv6yR_kiRb98992wOL7mkeVHfnL_vm3_DdpWwUqAMWjLpthsSwarJTzTXQVra6MfpcDSn5DZXMHH_Vyh1ZUn4SiMiF-b5-N6sP_Ty94VJdz3d3MHNpNNOM5hhCK0SVE1AKAdjlXZO",
+                "grass-cs/AL4_8WjeAUeHjB13UB5X92ecTmiKKkMvxw6eymJRTBadU4Fm2kEkuKcqZmELQfgQ95ddTRJT1B8FxDIXa_3OcNtimIc--dYRD4tc9fn1Xbr_e4kRsks990DIIax12-r7Mfqjw84GUlVPyQ"
+            ],
+            "đồi mây": [
+                "grass-cs/AL4_8WitHaU3PVxvDwFAqJXBY1EYGpFJOskTtGWeqSGJq-r8fWxDhj4LFW6tOUqTTa-HV0fQlHK-0_4LI6CQ0PY9HiJcqsAjPPmRUy4DexDTe0wojqWU22mrzp2GBC6EkIAwa3OQjCQ",
+                "grass-cs/AL4_8WhPYzuVhK5YFo_JGwqJSaxxgkAcu4k1IKngdV1QplkH6ByYN0ygxXQEaemui-4K4W-r1j-CbF0BWeDsXejysCE6zJnLc81V6TCdBER6qgfv3l5D_VHSLt_90WJPNhg69ZbCTKCSYEEkov4f",
+                "grass-cs/AL4_8Wj7SqPm6VK1-bzZt35n1rffHS-l8O6c1dOcoJoAy8RRSbpVVDykYuPtD61IqDTKLJI58wxY80T6AUVKjrncensHkmVkFiLt1sVzLamYwqWuwvZdocUm3nDpbwtFkXpGrwjaAsvzM2KvVY4"
+            ],
+            "mị ơi": [
+                "grass-cs/AL4_8Wj1GX-UsXCiyCfo7Me0-Pf1SkhsOqRg0C72pSPZoUDU-RGBpbZXgdXTfHdGVZscAv1IEuwcm_ivskovFkQ6IB7I171sUarYgVhE9ZjrlxZ3faIgbIIFFJbYRDj5sNUl8vgKpKpWNB_WfYSN",
+                "grass-cs/AL4_8WiL-AirnfJlCWTzG_D41l-5OoeC26ShN9HWbV8HMFfi9LikfBNUHQyXkJG_m0gv1hD69Esoi4AUAftqJw-b4w_vtWLLZCVb1RYn-cj6cEdQQnFO-KPDOd6wjYnZ-8uHWlk1E0O8",
+                "grass-cs/AL4_8WhRDlC6_XjtJQAdzaOrmP4SioLEoMA0RoHm6hBi3PJ9Dxv4SptK_7L3EfWh9Id9kgBPVBWDGo2gU9nRvFDrlPM8O7-LcA-UrdMQ7NXAd02ad03MYeJZ7XrSF67Yk6zxqP5g1FfyDIEFmiI"
+            ],
+            "tà xùa clouds": [
+                "grass-cs/AL4_8WiC-2ro1kQgeck7PN6RNrrD1a-sKu21a27CYwl7u0S2w7vsazDcrZ7l0r_GH8GhGVyfc_g_4LpFl4aP5s9Uvk_sPSFeqBzpOd-WjEifNBAGxMR6v9kwz4rgcLV1kQJZ7Kn0LIs0PQ",
+                "gps-cs-s/ALf8eb645NH7aw-IkfhxUNVqO98QjywfjdoFNRftwrXQrcp1WPSoZ17TmlzhYbiwtkS-CdkU55Kjvb8cCzTULCd0fXsfkFc-9IqXcyYmjxZGWhTyY-bf7_sIgoM3TESMn6oRNH3RK2Jeo1QAdvE"
+            ],
+            "bò tơ quán mộc": [
+                "grass-cs/AL4_8Wg4G_q1jsMqa70st_hJeUbOwFcpV-QEUhPq9Ixl1nJslqGCqAFJr4Rgi7EbEX2ObebCP4SLFkMT3DpEV5E8fg1dly4E5dXrkeRvyPP2zBx5jVmGR25VGdzXlvNDV6gchd_5CSJhQui_bkN7",
+                "grass-cs/AL4_8WgLkgpEniJvei_1S3bag0XmyECTXCNGpZAWk4RgxxjFGUX49QpcDprNZrEeg_yoAWr7_nGtmUrheLiyrLDQHoN5VqJoj0a7V7TXB3gXybv-dikMGU_M18qW3x6zejbwICbOBI6v-A",
+                "grass-cs/AL4_8Wio-mgr4OTs_rVkQ20AABNjWRu5iXslQc674K9LwoMR4Zp4LnrvNNINjKPSHOnwN_MmrQXDH2ETTl2R-rksqMjKeLPLG1znctSKxaVJtzXBnxzr8rb_9bzPR2n-2leu_qrBlwo"
+            ],
+            "chị em quán": [
+                "grass-cs/AL4_8Wh0vV_Edxc44Po3S7bzAkr0AIrZvGmo1pTdkC_XxWSVucwldrbYcSGYAYLuk7m1LC30N_wjA8x8cN7rG5C1LTsaxyAIsWK1GHaw0DIwofnOMET5ED63MwQtJGfNpA7zXf4dA5U",
+                "grass-cs/AL4_8WiwQrB4-CZEIfDxHMCIL9W_hEhRiPaPLvmBlxh6SlEWJVK68NWe2m411Ukt1tJXulcIZNkxr4BIkBd2mKHlzunJRiKoGHCWoWFsgvmEeT8_yRNXm_d-aDdooA7NqjfiWewEuOkd",
+                "grass-cs/AL4_8Wg82E6rCMNQH1aCg-xvZtOEN5Zef0kJLDYBQ1qvhrcUiUnvam32iV-8983flArDeE5fWcDTXu9O9cVV6hcqPm5rRgeNn4Fdz1MDQc4B6xb81ecgDQ1l5v6gm5iocbrDlZ4JpA"
+            ],
+            "bến xe mỹ đình": [
+                "grass-cs/AL4_8WjzyOGzS7qRE03pXwdCgqhIrsqWNjJPBaDDsH52QB9qlUbiJRlH6RcE4XX66617TuJDjdGFy4P9dBxz9-aRCvoSHuNUIu_XYcpw0tJnEA-wSYQAuT_4iu_J6JEbesCS5Gk8KdFh2U1Yj3vS"
+            ],
+            "nội bài": [
+                "grass-cs/AL4_8WjJDEDK2irthns0wQhDdzjxyaJNW_Xw-RDvk4yenbalK10sf_TDfj0aGohMS6gFQZncYV0cwJDvcDoaeg31IQST5jbIZiFTBDf5hk5C7lUC2zpnSmGRVOIHWJQKLqfCp-B1ljYR5Q",
+                "gps-cs-s/ALf8eb4Z_gM3xjZhR4-p1oGkanC0RTGjcSHocZIbdXN0Ygn9xPWy4owi9n3OleTGbBoJsR4upXbZrQbiGfTh9hNEwX9vTcmzagvJ9EThA-vRwHkJH37mEecN0FkxHDsfNxoWsLAjrF9uV2k2PmBR"
+            ],
+            "điểm cuối": [
+                "grass-cs/AL4_8Wg0gfnWERe618teBUkPaZEW31FM-pZ-VELksNJUBetwD0Qw0KeZV7QXQgL2Ukgfpz6FAckMYbEgpUDIAXmEJ6QBEY2ltsvfFNAQ5pdWNXaOa03sGpz5gl3MOFjpOGUMSl901R51MQ",
+                "gps-cs-s/ALf8eb60qLorbdzD0p2PjZg73U_CR-awL7BkW0GGnWx3F2DYl8vptqh7vrzD8KdIOI_6FApM0B1dYnUP8YouGH8JzBKmiiwDDm4M2VqqZf7wvgki6Jnsz3MpncMbBGW7gOaZctwheBbryVgaG3E"
+            ],
+            "homestay": [
+                "grass-cs/AL4_8WiC-2ro1kQgeck7PN6RNrrD1a-sKu21a27CYwl7u0S2w7vsazDcrZ7l0r_GH8GhGVyfc_g_4LpFl4aP5s9Uvk_sPSFeqBzpOd-WjEifNBAGxMR6v9kwz4rgcLV1kQJZ7Kn0LIs0PQ",
+                "gps-cs-s/ALf8eb645NH7aw-IkfhxUNVqO98QjywfjdoFNRftwrXQrcp1WPSoZ17TmlzhYbiwtkS-CdkU55Kjvb8cCzTULCd0fXsfkFc-9IqXcyYmjxZGWhTyY-bf7_sIgoM3TESMn6oRNH3RK2Jeo1QAdvE"
+            ]
+        };
+        Object.entries(GMAP_PHOTOS).forEach(([k, ids]) => {
+            const urls = ids.map(id => 'https://lh3.googleusercontent.com/' + id + '=w960-h720-k-no');
+            PLACE_IMAGES[k] = urls.concat(PLACE_IMAGES[k] || []);
+        });
+        function placeImagesFor(name) {
+            const lower = name.toLowerCase();
+            const longestFirst = obj => Object.keys(obj).sort((a, b) => b.length - a.length);
+            const key = longestFirst(GMAP_PHOTOS).find(k => lower.includes(k)) || longestFirst(PLACE_IMAGES).find(k => lower.includes(k));
+            return key ? PLACE_IMAGES[key] : [];
+        }
+
+        function openPlaceModal(name, url) {
+            modalTitle.textContent = name;
+            modalMapLink.href = url;
+            modalGallery.innerHTML = '';
+
+            const imgs = placeImagesFor(name);
+            const showNote = () => {
+                const note = document.createElement('p');
+                note.className = 'col-span-2 text-sm text-stone-500 py-6 text-center';
+                note.textContent = 'Chưa có ảnh cho địa điểm này — xem ảnh thật trên Google Maps bên dưới.';
+                modalGallery.appendChild(note);
+            };
+            if (!imgs.length) {
+                showNote();
+            } else {
+                let next = 0;
+                const fill = img => {
+                    if (next >= imgs.length) {
+                        img.remove();
+                        if (!modalGallery.querySelector('img')) showNote();
+                        return;
+                    }
+                    img.onerror = () => fill(img);
+                    img.src = imgs[next++];
+                };
+                [0, 1, 2].forEach(index => {
+                    const img = new Image();
+                    img.alt = `Hình ảnh ${name}`;
+                    img.className = `w-full object-cover bg-stone-100 rounded-[1rem] shadow-sm border border-stone-200/60 ${index === 0 ? 'col-span-2 h-48 sm:h-64' : 'col-span-1 h-28 sm:h-36'}`;
+                    modalGallery.appendChild(img);
+                    fill(img);
+                });
+            }
+
+            placeModal.classList.remove('hidden');
+            placeModal.classList.add('flex');
+            void placeModal.offsetWidth;
+            placeModal.classList.remove('opacity-0');
+            placeModalContent.classList.remove('scale-95');
+            placeModalContent.classList.add('scale-100');
+        }
+
+        function closePlaceModal() {
+            placeModal.classList.add('opacity-0');
+            placeModalContent.classList.remove('scale-100');
+            placeModalContent.classList.add('scale-95');
+            setTimeout(() => {
+                placeModal.classList.add('hidden');
+                placeModal.classList.remove('flex');
+            }, 300);
+        }
+
+        document.addEventListener('click', e => {
+            const t = e.target.closest('.map-photo-open');
+            if (t) openPlaceModal(t.dataset.name, t.dataset.url);
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('a[href*="google.com/maps"]').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    let placeName = this.innerText.trim();
+                    if (!placeName) {
+                        const span = this.querySelector('span');
+                        if (span) placeName = span.innerText.trim();
+                    }
+                    if (!placeName) placeName = "Địa điểm nổi bật";
+                    openPlaceModal(placeName, this.href);
+                });
+            });
+        });
+
+        let currentPlan = 'pa1';
+
+        function applyPlanVisibility() {
+            document.querySelectorAll('#day-filter-controls .filter-btn').forEach(btn => {
+                const p = btn.dataset.plan;
+                btn.style.display = (p === 'all' || p === currentPlan) ? '' : 'none';
+            });
+        }
+
+        function setPlan(plan) {
+            currentPlan = plan;
+            document.querySelectorAll('.plan-btn').forEach(b => {
+                const on = b.dataset.planbtn === plan;
+                b.classList.toggle('border-amber-500', on);
+                b.classList.toggle('bg-amber-50', on);
+                b.classList.toggle('border-stone-200', !on);
+                b.classList.toggle('bg-white', !on);
+            });
+            applyPlanVisibility();
+            filterDays('all');
+        }
+
+        function filterDays(dayKey) {
+            const articles = document.querySelectorAll('#itinerary-container article[data-day]');
+            const buttons = document.querySelectorAll('#day-filter-controls .filter-btn');
+
+            buttons.forEach(btn => {
+                if (btn.dataset.filter === dayKey) {
+                    btn.classList.remove('bg-white', 'text-stone-700', 'border', 'border-stone-200');
+                    btn.classList.add('bg-stone-900', 'text-white', 'shadow-xs');
+                } else {
+                    btn.classList.add('bg-white', 'text-stone-700', 'border', 'border-stone-200');
+                    btn.classList.remove('bg-stone-900', 'text-white', 'shadow-xs');
+                }
+            });
+
+            articles.forEach(article => {
+                const planOk = article.dataset.plan === 'all' || article.dataset.plan === currentPlan;
+                const dayOk = dayKey === 'all' || article.dataset.day === dayKey;
+                article.style.display = (planOk && dayOk) ? 'block' : 'none';
+            });
+        }
+
+        setPlan('pa1');
+    </script>
+</body>
+</html>

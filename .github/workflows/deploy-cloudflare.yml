@@ -20,7 +20,7 @@ jobs:
       - name: Prepare site folder
         run: |
           mkdir -p dist
-          cp index.html dist/
+          cp index.html ta-xua.html dist/
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
